@@ -17,6 +17,7 @@ const h = vi.hoisted(() => ({
   notFound: vi.fn(() => {
     throw new Error('NOT_FOUND')
   }),
+  wohnungenLesen: vi.fn(),
 }))
 
 vi.mock('server-only', () => ({}))
@@ -32,6 +33,10 @@ vi.mock('@/features/konto/konto.data', () => ({
   profilLesen: async () => ({ id: 'u1', anzeigename: null, angelegtAm: '2026-11-01' }),
 }))
 vi.mock('@/features/konto/auth.actions', () => ({ abmelden: vi.fn() }))
+vi.mock('@/features/wohnungen/wohnung.data', () => ({
+  wohnungenLesen: h.wohnungenLesen,
+  fehlerCode: () => 'PGRST301',
+}))
 
 import AngemeldetLayout from './layout'
 import KontoPage from './konto/page'
@@ -77,6 +82,7 @@ beforeEach(() => {
   h.auth.getUser.mockReset()
   h.auth.mfa.getAuthenticatorAssuranceLevel.mockReset()
   h.auth.mfa.listFactors.mockReset().mockResolvedValue({ data: { totp: [] }, error: null })
+  h.wohnungenLesen.mockReset().mockResolvedValue([])
   h.cookie = undefined
 })
 
@@ -106,5 +112,33 @@ describe.each(SEITEN)('%s', (_, zeichnen) => {
   it('sends a visitor without session to the sign-in', async () => {
     h.auth.getUser.mockResolvedValue({ data: { user: null }, error: null })
     await expect(zeichnen()).rejects.toThrow(/REDIRECT \/anmelden/)
+  })
+})
+
+// PROJ-3 T13: the start page shows the apartment list instead of the placeholder.
+describe('apartments page content', () => {
+  it('hands the own apartments and today in Berlin to the list (AC-1 – AC-4, AC-31)', async () => {
+    sitzung()
+    const liste = [{ id: 'w1', bezeichnung: 'WE 03' }]
+    h.wohnungenLesen.mockResolvedValue(liste)
+    const seite = (await WohnungenSeite()) as { props: { wohnungen: unknown; stichtag: string } }
+    expect(seite.props.wohnungen).toBe(liste)
+    expect(seite.props.stichtag).toBe('2026-11-16')
+  })
+
+  it('loads nothing for a visitor without session', async () => {
+    h.auth.getUser.mockResolvedValue({ data: { user: null }, error: null })
+    await expect(WohnungenSeite()).rejects.toThrow(/REDIRECT/)
+    expect(h.wohnungenLesen).not.toHaveBeenCalled()
+  })
+
+  it('passes a load error to the frame and logs only area and code (AC-36)', async () => {
+    sitzung()
+    const protokoll = vi.spyOn(console, 'error').mockImplementation(() => {})
+    h.wohnungenLesen.mockRejectedValue(new Error('Musterstraße 5', { cause: { details: 'Frau Vertraulich' } }))
+    await expect(WohnungenSeite()).rejects.toThrow('Wohnungen konnten nicht geladen werden.')
+    expect(protokoll.mock.calls[0][1]).toEqual({ bereich: 'wohnungen', code: 'PGRST301' })
+    expect(JSON.stringify(protokoll.mock.calls)).not.toMatch(/Musterstraße|Vertraulich/)
+    protokoll.mockRestore()
   })
 })

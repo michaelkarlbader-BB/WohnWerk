@@ -28,14 +28,6 @@ function protokollId(id: unknown): string {
   return typeof id === 'string' && daten.istUuid(id) ? id : 'ungueltig'
 }
 
-/** Reduces an error to a code: a database/PostgREST code or the error's name - never its message. */
-export async function fehlerCode(fehler: unknown): Promise<string> {
-  const ursache = fehler instanceof Error ? (fehler.cause as { code?: unknown } | undefined) : undefined
-  const code = ursache && typeof ursache === 'object' ? ursache.code : undefined
-  if (typeof code === 'string' && /^(?:[0-9A-Z]{5}|PGRST\d{3})$/.test(code)) return code
-  return fehler instanceof Error ? fehler.name : 'unbekannt'
-}
-
 async function protokollieren(aktion: string, id: unknown, code: string) {
   console.error(`[${BEREICH}] ${aktion} fehlgeschlagen`, { bereich: BEREICH, id: protokollId(id), code })
 }
@@ -97,7 +89,7 @@ export async function wohnungSpeichern(auftrag: unknown): Promise<SpeichernErgeb
       eingabe: geprueft.data,
     })
   } catch (fehler) {
-    await protokollieren('Speichern', id, await fehlerCode(fehler))
+    await protokollieren('Speichern', id, daten.fehlerCode(fehler))
     return { ok: false, code: 'dienst_nicht_erreichbar' }
   }
 
@@ -119,7 +111,7 @@ export async function wohnungLoeschen(id: unknown): Promise<LoeschenErgebnis> {
   try {
     await daten.wohnungLoeschen(id)
   } catch (fehler) {
-    await protokollieren('Löschen', id, await fehlerCode(fehler))
+    await protokollieren('Löschen', id, daten.fehlerCode(fehler))
     return { ok: false, code: 'dienst_nicht_erreichbar' }
   }
   revalidatePath('/wohnungen')

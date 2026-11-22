@@ -24,8 +24,8 @@ vi.mock('./wohnung.data', async (original) => {
   return { ...echt, wohnungSpeichern: h.speichern, wohnungLoeschen: h.loeschen }
 })
 
-import { DatenFehler } from './wohnung.data'
-import { fehlerCode, wohnungLoeschen, wohnungSpeichern } from './wohnung.actions'
+import { DatenFehler, fehlerCode } from './wohnung.data'
+import { wohnungLoeschen, wohnungSpeichern } from './wohnung.actions'
 import { MELDUNG, leeresFormular, type WohnungFormular } from './wohnung.schema'
 
 const ID = '11111111-1111-4111-8111-111111111111'
@@ -162,11 +162,11 @@ describe('wohnungSpeichern', () => {
 })
 
 describe('fehlerCode', () => {
-  it('keeps database codes and error names, never messages', async () => {
-    expect(await fehlerCode(new DatenFehler('x', { code: 'PGRST116' }))).toBe('PGRST116')
-    expect(await fehlerCode(new DatenFehler('x', { code: 'Geheimweg 7' }))).toBe('DatenFehler')
-    expect(await fehlerCode(new TypeError('Geheimweg 7'))).toBe('TypeError')
-    expect(await fehlerCode('Geheimweg 7')).toBe('unbekannt')
+  it('keeps database codes and error names, never messages', () => {
+    expect(fehlerCode(new DatenFehler('x', { code: 'PGRST116' }))).toBe('PGRST116')
+    expect(fehlerCode(new DatenFehler('x', { code: 'Geheimweg 7' }))).toBe('DatenFehler')
+    expect(fehlerCode(new TypeError('Geheimweg 7'))).toBe('TypeError')
+    expect(fehlerCode('Geheimweg 7')).toBe('unbekannt')
   })
 })
 

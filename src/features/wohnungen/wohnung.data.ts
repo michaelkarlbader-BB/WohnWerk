@@ -293,3 +293,11 @@ export async function wohnungLoeschen(id: string): Promise<void> {
     if (error) throw new DatenFehler('wohnungLoeschen failed', error)
   })
 }
+
+/** Reduces an error to a code for logs: a database/PostgREST code or the error's name - never its message (AC-36). */
+export function fehlerCode(fehler: unknown): string {
+  const ursache = fehler instanceof Error ? (fehler.cause as { code?: unknown } | undefined) : undefined
+  const code = ursache && typeof ursache === 'object' ? ursache.code : undefined
+  if (typeof code === 'string' && /^(?:[0-9A-Z]{5}|PGRST\d{3})$/.test(code)) return code
+  return fehler instanceof Error ? fehler.name : 'unbekannt'
+}
