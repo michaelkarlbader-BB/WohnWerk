@@ -64,7 +64,7 @@
 
 ### Hausgeld
 - [ ] **AC-25** — Angenommen die Registerkarte „Hausgeld“, wenn der Nutzer eine Vorauszahlung mit „gültig ab“ und Monatsbetrag hinzufügt, dann erscheint sie in einer nach Datum sortierten Historie; das aktuelle Hausgeld (Liste, Detail) ist der Eintrag mit dem spätesten „gültig ab“, das nicht in der Zukunft liegt.
-- [ ] **AC-26** — Angenommen die Registerkarte „Hausgeld“, wenn der Nutzer eine Jahresabrechnung hinzufügt, dann erfasst er Abrechnungsjahr, Ergebnis (Nachzahlung oder Rückzahlung) mit positivem Betrag, Datum der Zahlung sowie optional Zuführung zur Erhaltungsrücklage und umlagefähige Kosten.
+- [ ] **AC-26** — Angenommen die Registerkarte „Hausgeld“, wenn der Nutzer eine Jahresabrechnung hinzufügt, dann erfasst er Abrechnungsjahr, Ergebnis (Nachzahlung oder Rückzahlung) mit nicht negativem Betrag (0 € = ausgeglichen), Datum der Zahlung sowie optional Zuführung zur Erhaltungsrücklage und umlagefähige Kosten.
 - [ ] **AC-27** — Angenommen es gibt für eine Wohnung schon eine Vorauszahlung mit demselben „gültig ab“ bzw. eine Jahresabrechnung für dasselbe Jahr, wenn der Nutzer einen weiteren solchen Eintrag speichert, dann wird er abgelehnt mit dem Hinweis, den bestehenden Eintrag zu bearbeiten; bestehende Einträge lassen sich bearbeiten und nach Rückfrage löschen.
 
 ### Verkauf und Löschen
@@ -117,3 +117,4 @@
 | Bezeichnung je Konto eindeutig, max. 50 Zeichen; gleiche Anschrift mehrfach erlaubt | Wohnungen in Listen und späteren Zuordnungen unterscheidbar; mehrere Wohnungen im selben Haus möglich | 2026-11-18 |
 | Miteigentum: eigener Anteil plus Miteigentümer ergeben 100 %; nur zur Information | Keine Berechnung hängt daran (PRD) | 2026-11-18 |
 | Verwaltungs-Ansprechpartner mit Telefon und E-Mail werden erfasst | Praktischer Nutzen im Alltag; geschäftliche Kontaktdaten, berechtigtes Interesse (Datenschutzprüfung) | 2026-11-18 |
+| Jahresabrechnung mit 0 € erlaubt | Ausgeglichene Abrechnung kommt vor (bestätigt bei `/architecture`) | 2026-11-22 |

@@ -13,9 +13,10 @@
 | Profil | Das Konto eines Vermieters (optionaler Anzeigename; Login-Daten verwaltet Supabase Auth) | nur der Nutzer selbst |
 | Freigabeliste | E-Mail-Adressen, die sich registrieren dürfen (PROJ-1) | nur der Betreiber, im Supabase-Dashboard – kein Zugriff aus der App |
 | Fehlversuch | Fehlgeschlagener Anmeldeversuch je E-Mail für die Sperre (PROJ-1), nach 24 h gelöscht | niemand direkt; nur Prüf-/Zählfunktionen |
-| Wohnung | Eine vermietete Eigentumswohnung mit Objekt-, WEG-, Kauf- und AfA-Angaben (Bemessungsgrundlage, Modell, Sonder-AfA ja/nein); die WEG (Verwaltung, Wohnanlage) ist eine Angabe an der Wohnung, keine eigene Entität | der Eigentümer-Nutzer |
+| Wohnung | Eine vermietete Eigentumswohnung mit Objekt-, WEG-, Kauf-, Verkaufs- und AfA-Eingaben (Kaufpreis, Grundanteil in € oder %, Nebenkosten, Modell, Sonder-AfA ja/nein) und Eigentumsform; die WEG (Wohnanlage, Verwaltung mit Ansprechpartner) ist eine Angabe an der Wohnung, keine eigene Entität; mit Verkaufsdatum gilt sie als verkauft, bleibt aber erhalten | der Eigentümer-Nutzer |
 | Miteigentümer | Eine Person mit Eigentumsanteil an einer Wohnung (Name, %) – nur zur Information | über die Wohnung |
-| Hausgeld-Eintrag | Hausgeld einer Wohnung ab einem Datum (umlagefähig / nicht umlagefähig) | über die Wohnung |
+| Hausgeld-Vorauszahlung | Monatliches Hausgeld einer Wohnung ab einem Datum (laut Wirtschaftsplan) | über die Wohnung |
+| Jahresabrechnung | Ergebnis der WEG-Abrechnung je Wirtschaftsjahr (Nach-/Rückzahlung, Zahlungsdatum, optional Rücklagenzuführung und umlagefähige Kosten) | über die Wohnung |
 | Mieter | Eine Person mit Kontaktdaten | der Nutzer |
 | Mietvertrag | Ein Vertrag über eine Wohnung mit Laufzeit, Vertragsart (Standard/Staffel/Index) und Kaution | über die Wohnung |
 | Vertragspartei | Verknüpft einen Mieter mit einem Mietvertrag | über den Vertrag |
@@ -26,7 +27,7 @@
 | Restschuld-Stichtag | Restschuld laut Bank zu einem Datum (Ankerpunkt) | über das Darlehen |
 | Darlehenszuordnung | Verknüpft ein Darlehen mit einer Wohnung und ihrem Anteil | über das Darlehen |
 
-**Berechnet, nicht gespeichert:** Abschreibungsplan, Tilgungsplan, aktuelle Restschuld, aktuelle Miete, aufgeteilte Zins-/Tilgungsbeträge je Wohnung – immer frisch aus den erfassten Daten.
+**Berechnet, nicht gespeichert:** aktuelles Hausgeld, „verkauft“, Bemessungsgrundlage (PROJ-3), Abschreibungsplan, Tilgungsplan, aktuelle Restschuld, aktuelle Miete, aufgeteilte Zins-/Tilgungsbeträge je Wohnung – immer frisch aus den erfassten Daten.
 
 **Später (PROJ-12 bis PROJ-17):** Bankkonto, Kontobuchung (Zuordnung verweist auf eine Wohnung), Betriebskostenabrechnung, Abo.
 
@@ -34,7 +35,7 @@
 
 - Ein Profil besitzt viele Wohnungen, Mieter und Darlehen – alles hängt am Profil; jeder Nutzer sieht nur seine eigenen Daten. Wird das Konto gelöscht, wird alles Abhängige mitgelöscht; bei eingerichteter 2FA sind Daten nur mit zweiter Stufe sichtbar (ADR-001 in `docs/decisions.md`).
 - Freigabeliste und Fehlversuche stehen für sich und verweisen auf kein Profil (sie betreffen auch Adressen ohne Konto). Löscht ein Nutzer sein Konto, wird der Freigabelisten-Eintrag seiner E-Mail-Adresse mitgelöscht (PROJ-1 AC-29).
-- Eine Wohnung hat viele Hausgeld-Einträge, keinen oder mehrere Miteigentümer und über die Zeit viele Mietverträge (höchstens einer gleichzeitig aktiv).
+- Eine Wohnung hat viele Hausgeld-Vorauszahlungen (je Gültig-ab-Datum eine), höchstens eine Jahresabrechnung je Jahr, keinen oder mehrere Miteigentümer (Anteile zusammen mit dem eigenen Anteil 100 %) und über die Zeit viele Mietverträge (höchstens einer gleichzeitig aktiv).
 - Ein Mietvertrag gehört zu genau einer Wohnung und hat einen oder mehrere Mieter (über Vertragspartei); ein Mieter kann über die Zeit mehrere Verträge haben.
 - Ein Mietvertrag hat viele Mietbestandteile und Mietanpassungen; eine Anpassung erzeugt ab ihrem Datum einen neuen Wert des betroffenen Bestandteils.
 - Ein Darlehen hat viele Ereignisse und Restschuld-Stichtage.
