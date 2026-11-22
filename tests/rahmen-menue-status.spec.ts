@@ -65,7 +65,8 @@ test('entries of features that are not built are greyed out (AC-7)', async ({ pa
 })
 
 test('an area without actions has an empty toolbar and greyed-out menu actions (AC-17)', async ({ page }) => {
-  await page.goto('/wohnungen')
+  // Since PROJ-3 the apartments offer actions; the account page has none.
+  await page.goto('/konto')
   await expect(werkzeugleiste(page)).toBeVisible()
   await expect(werkzeugleiste(page).getByRole('button')).toHaveCount(0)
 

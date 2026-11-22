@@ -28,7 +28,8 @@ test('start page is "Wohnungen" inside the program window (AC-1, AC-5, AC-36)', 
     'aria-current',
     'page'
   )
-  await expect(inhalt(page)).toContainText('Die Wohnungsverwaltung folgt mit dem nächsten Ausbau.')
+  // PROJ-3: the apartment list - empty state or table, depending on the test account's data.
+  await expect(inhalt(page)).toContainText(/Noch keine Wohnungen erfasst|Verkaufte anzeigen/)
   await expect(statustext(page)).toHaveText('Bereit')
   await expect(page.getByText(/^Angemeldet: .+/)).toBeVisible()
 })
@@ -93,7 +94,7 @@ for (const adresse of ['/gibt-es-nicht', '/wohnungen/gibt-es-nicht', '/mieter', 
 
     await inhalt(page).getByRole('link', { name: 'Zu den Wohnungen' }).click()
     await expect(page).toHaveURL(/\/wohnungen$/)
-    await expect(inhalt(page)).toContainText('Die Wohnungsverwaltung folgt')
+    await expect(inhalt(page)).toContainText(/Noch keine Wohnungen erfasst|Verkaufte anzeigen/)
   })
 }
 
@@ -127,7 +128,7 @@ test('quick repeated clicks navigate only once (EC-9)', async ({ page }) => {
   await bereichsliste(page).getByRole('link', { name: 'Wohnungen' }).click({ clickCount: 3, delay: 20 })
 
   await expect(page).toHaveURL(/\/wohnungen$/)
-  await expect(inhalt(page)).toContainText('Die Wohnungsverwaltung folgt')
+  await expect(inhalt(page)).toContainText(/Noch keine Wohnungen erfasst|Verkaufte anzeigen/)
   expect(await page.evaluate(() => window.history.length)).toBe(vorher + 1)
 })
 

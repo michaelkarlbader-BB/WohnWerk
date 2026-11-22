@@ -138,7 +138,9 @@ test('the drawer opens from the left with the areas and all menu entries (AC-25)
 
   // Same rules for greyed-out entries (AC-7).
   await expect(lade.getByRole('navigation', { name: 'Bereiche' }).getByRole('button', { name: 'Mieter' })).toBeDisabled()
-  await expect(lade.getByRole('region', { name: 'Datei' }).getByRole('button', { name: 'Neu…' })).toBeDisabled()
+  // PROJ-3: "Neu…" is offered on the list; "Bearbeiten…" needs a selected apartment.
+  await expect(lade.getByRole('region', { name: 'Datei' }).getByRole('button', { name: 'Neu…' })).toBeEnabled()
+  await expect(lade.getByRole('region', { name: 'Bearbeiten' }).getByRole('button', { name: 'Bearbeiten…' })).toBeDisabled()
   await expect(lade.getByRole('region', { name: 'Extras' }).getByRole('button', { name: 'Export & Import…' })).toBeDisabled()
 })
 
@@ -180,7 +182,7 @@ test('tapping beside the drawer, "Zurück" and Esc close it without any action (
   await page.goBack()
   await expect(schublade(page)).toHaveCount(0)
   await expect(page).toHaveURL(/\/wohnungen$/)
-  await expect(inhalt(page)).toContainText('Die Wohnungsverwaltung folgt')
+  await expect(inhalt(page)).toContainText(/Noch keine Wohnungen erfasst|Verkaufte anzeigen/)
 
   await schubladeOeffnen(page)
   await page.keyboard.press('Escape')

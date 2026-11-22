@@ -44,9 +44,9 @@ Pfade ohne Präfix liegen unter `src/features/wohnungen/`; Routen unter `src/app
 
 ## Ebene 6 — Detailrouten & Rahmen-Tests
 
-- [ ] T14 [P]  Detailroute: `seiteSchuetzen`; ID keine UUID oder Wohnung nicht gefunden/fremd → Nicht-gefunden-Anzeige des Rahmens; sonst Detail mit Stichtag; Tab-Titel nur „WohnWerk – Wohnungen“ + Test  · files: src/app/(angemeldet)/wohnungen/[id]/page.tsx, src/app/(angemeldet)/wohnungen/[id]/page.test.tsx  · → AC-6, AC-10, AC-32, AC-35, EC-1
-- [ ] T15 [P]  Neu-Route: `seiteSchuetzen`; leeres Detail mit neuer, im Browser vergebener ID, Registerkarte „Allgemein“ geöffnet; Tab-Titel nur „WohnWerk – Wohnungen“ + Test  · files: src/app/(angemeldet)/wohnungen/neu/page.tsx, src/app/(angemeldet)/wohnungen/neu/page.test.tsx  · → AC-7, AC-35, EC-2
-- [ ] T16 [P]  Bestehende Rahmen-E2E-Tests von der Übergangsseite („Die Wohnungsverwaltung folgt…“) auf die Wohnungsliste umstellen (Leerzustand bzw. Liste)  · files: tests/rahmen-navigation.spec.ts, tests/rahmen-handy.spec.ts  · → AC-31
+- [x] T14 [P]  Detailroute: `seiteSchuetzen`; ID keine UUID oder Wohnung nicht gefunden/fremd → Nicht-gefunden-Anzeige des Rahmens; sonst Detail mit Stichtag; Tab-Titel nur „WohnWerk – Wohnungen“ + Test  · files: src/app/(angemeldet)/wohnungen/[id]/page.tsx, src/app/(angemeldet)/wohnungen/[id]/page.test.tsx  · → AC-6, AC-10, AC-32, AC-35, EC-1
+- [x] T15 [P]  Neu-Route: `seiteSchuetzen`; leeres Detail mit neuer, im Browser vergebener ID, Registerkarte „Allgemein“ geöffnet; Tab-Titel nur „WohnWerk – Wohnungen“ + Test  · files: src/app/(angemeldet)/wohnungen/neu/page.tsx, src/app/(angemeldet)/wohnungen/neu/page.test.tsx  · → AC-7, AC-35, EC-2
+- [x] T16 [P]  Bestehende Rahmen-E2E-Tests von der Übergangsseite („Die Wohnungsverwaltung folgt…“) auf die Wohnungsliste umstellen (Leerzustand bzw. Liste)  · files: tests/rahmen-navigation.spec.ts, tests/rahmen-handy.spec.ts  · → AC-31
 
 ## AC-Abdeckung
 

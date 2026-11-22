@@ -20,7 +20,7 @@ export type Ziel = {
 }
 
 export const ZIELE: readonly Ziel[] = [
-  // Built since PROJ-2 as the start page; shows a placeholder until PROJ-3.
+  // Start page since PROJ-2; the apartment list and details of PROJ-3.
   { kennung: 'wohnungen', beschriftung: 'Wohnungen', pfad: '/wohnungen', feature: 'PROJ-3', gebaut: true, bereich: true },
   { kennung: 'mieter', beschriftung: 'Mieter', pfad: '/mieter', feature: 'PROJ-5', gebaut: false, bereich: true },
   { kennung: 'mietvertraege', beschriftung: 'Mietverträge', pfad: '/mietvertraege', feature: 'PROJ-6', gebaut: false, bereich: true },
