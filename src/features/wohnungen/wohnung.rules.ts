@@ -166,7 +166,7 @@ type Bemessung = Pick<
 
 /** Integer division rounded half up (non-negative numerator, positive denominator). */
 function teileKaufmaennisch(zaehler: bigint, nenner: bigint): bigint {
-  return (zaehler * 2n + nenner) / (nenner * 2n)
+  return (zaehler * BigInt(2) + nenner) / (nenner * BigInt(2))
 }
 
 /**
@@ -180,7 +180,7 @@ export function bemessungsgrundlageCent(w: Bemessung): number | null {
 
   if (w.grundanteilArt === 'prozent') {
     if (w.grundanteilHundertstel === null) return null
-    return Number(teileKaufmaennisch(basis * BigInt(10000 - w.grundanteilHundertstel), 10000n))
+    return Number(teileKaufmaennisch(basis * BigInt(10000 - w.grundanteilHundertstel), BigInt(10000)))
   }
 
   if (w.grundanteilCent === null || w.kaufpreisCent <= 0) return null
