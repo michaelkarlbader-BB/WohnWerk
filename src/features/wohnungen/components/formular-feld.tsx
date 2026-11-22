@@ -58,7 +58,10 @@ type TextFeldProps = {
 /** Single-line text (also date, phone, e-mail via `type`). */
 export function TextFeld({ name, label, pflicht, hinweis, ...rest }: TextFeldProps) {
   const { control } = useFormContext<WohnungFormular>()
-  const { field, fieldState } = useController({ control, name })
+  const {
+    field: { value, onChange, onBlur, ref },
+    fieldState,
+  } = useController({ control, name })
   const id = feldId(name)
   const fehler = fieldState.error?.message
   return (
@@ -69,10 +72,10 @@ export function TextFeld({ name, label, pflicht, hinweis, ...rest }: TextFeldPro
         name={name}
         required={pflicht}
         aria-required={pflicht || undefined}
-        value={String(field.value ?? '')}
-        onChange={field.onChange}
-        onBlur={field.onBlur}
-        ref={field.ref}
+        value={String(value ?? '')}
+        onChange={onChange}
+        onBlur={onBlur}
+        ref={ref}
         {...fehlerAttribute(id, fehler)}
       />
     </FeldZeile>
@@ -97,7 +100,10 @@ type ZahlFeldProps = {
 /** Amount or decimal number in German notation, with an optional unit after the field. */
 export function ZahlFeld({ name, label, stellen = 2, fest = true, einheit, pflicht, hinweis }: ZahlFeldProps) {
   const { control } = useFormContext<WohnungFormular>()
-  const { field, fieldState } = useController({ control, name })
+  const {
+    field: { value, onChange, onBlur, ref },
+    fieldState,
+  } = useController({ control, name })
   const id = feldId(name)
   const fehler = fieldState.error?.message
   return (
@@ -109,10 +115,10 @@ export function ZahlFeld({ name, label, stellen = 2, fest = true, einheit, pflic
           className="md:max-w-44"
           stellen={stellen}
           fest={fest}
-          value={String(field.value ?? '')}
-          onChange={field.onChange}
-          onBlur={field.onBlur}
-          ref={field.ref}
+          value={String(value ?? '')}
+          onChange={onChange}
+          onBlur={onBlur}
+          ref={ref}
           {...fehlerAttribute(id, fehler)}
         />
         {einheit && <span aria-hidden="true">{einheit}</span>}
@@ -124,7 +130,10 @@ export function ZahlFeld({ name, label, stellen = 2, fest = true, einheit, pflic
 /** Multi-line text (note). */
 export function TextbereichFeld({ name, label, maxLength }: { name: Name; label: string; maxLength?: number }) {
   const { control } = useFormContext<WohnungFormular>()
-  const { field, fieldState } = useController({ control, name })
+  const {
+    field: { value, onChange, onBlur, ref },
+    fieldState,
+  } = useController({ control, name })
   const id = feldId(name)
   const fehler = fieldState.error?.message
   return (
@@ -134,10 +143,10 @@ export function TextbereichFeld({ name, label, maxLength }: { name: Name; label:
         name={name}
         rows={4}
         maxLength={maxLength}
-        value={String(field.value ?? '')}
-        onChange={field.onChange}
-        onBlur={field.onBlur}
-        ref={field.ref}
+        value={String(value ?? '')}
+        onChange={onChange}
+        onBlur={onBlur}
+        ref={ref}
         {...fehlerAttribute(id, fehler)}
       />
     </FeldZeile>

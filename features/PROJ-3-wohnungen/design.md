@@ -210,3 +210,17 @@ Tragend ist hier vor allem das **Datenmodell** (Cent-Beträge, Grundanteil-Form,
 ## Offene Fragen
 
 - keine
+
+## Umsetzungsnotizen (`/build`, 2026-11-22)
+
+Abweichungen und Entscheidungen beim Bau – der Entwurf oben gilt unverändert.
+
+- **Zwei zusätzliche gemeinsame Bausteine** in `src/features/wohnungen/components/`: `rueckfrage.tsx` (Meldungsfenster/Rückfrage im Retro-Stil und der kleine Eintragsdialog für Miteigentümer und Hausgeld) und `formular-feld.tsx` (Beschriftung + Feld + Feldfehler). Beide haben mehrere Nutzer (Liste, Detail, vier Registerkarten); sie stehen nicht in den `files:` von `tasks.md`.
+- **`fehlerCode`** (Fehler → Datenbank-Code bzw. Fehlername, nie die Meldung) liegt im Datenmodul, weil Actions **und** Seiten ihn für Protokolle ohne Eingabewerte brauchen (AC-36).
+- **AfA-Modell** als Optionsgruppe (shadcn `radio-group`) statt Auswahlliste, mit der Option „noch nicht festgelegt“ – vier Werte, am Handy ohne Aufklappliste bedienbar.
+- **Grundanteil-Art** steht bei einer neuen Wohnung auf „in %“; gespeichert wird die Art nur zusammen mit einem Wert.
+- **Einträge in `save_apartment`:** Die Funktion löscht die Einträge der Wohnung und schreibt die mitgeschickte vollständige Liste neu (IDs bleiben erhalten). Ergebnis wie entworfen: Fehlendes ist weg, Neues angelegt, Vorhandenes geändert – in derselben Transaktion.
+- **Obergrenzen der Jahre in der Datenbank** fest 2200 (Prüfregeln müssen unveränderlich sein); „aktuelles Jahr + 3“ (Baujahr) bzw. „+ 1“ (Abrechnungsjahr) prüft das Schema mit dem Server-Datum.
+- **Detail-Aktionen:** „Bearbeiten“ springt zu „Allgemein“ auf die Bezeichnung; „Aktualisieren“ fragt bei ungespeicherten Änderungen erst nach („Verwerfen“ / „Abbrechen“).
+- **Integrationstest** `wohnung.data.test.ts` läuft gegen das Dev-Projekt mit beiden QA-Konten (Variablen in `.env.local`, Platzhalter in `.env.local.example`), ohne diese Variablen wird er übersprungen. AC-33 (Kontolöschung) ist dort **am Migrationstext** belegt (Mitlöschen je Tabelle), nicht durch Löschen eines Kontos – die QA-Konten bleiben erhalten.
+- **Browser-Tests:** neben `rahmen-navigation` und `rahmen-handy` auch `tests/rahmen-menue-status.spec.ts` angepasst („Bereich ohne Aktionen“ prüft jetzt `/konto`, weil `/wohnungen` Aktionen anbietet). Die E2E-Läufe brauchen die Anmeldung im normalen Chrome und liefen beim Build nicht.

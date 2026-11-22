@@ -2,7 +2,7 @@
 
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useRouter } from 'next/navigation'
-import { useEffect, useMemo, useRef, useState, useTransition } from 'react'
+import { useEffect, useMemo, useRef, useState, useTransition, type FormEvent } from 'react'
 import { FormProvider, useForm, useWatch, type FieldErrors, type FieldPath } from 'react-hook-form'
 import { NichtGefunden } from '@/components/rahmen/inhalt-meldungen'
 import { useRahmen, useRahmenBereich, useRahmenLaden } from '@/components/rahmen/rahmen-kontext'
@@ -209,17 +209,19 @@ export function WohnungDetail({ wohnung, stichtag }: WohnungDetailProps) {
     }
   }
 
-  const speichern = form.handleSubmit(
-    () => {
-      // EC-6: switching to sole ownership removes stored co-owners - only after confirmation.
-      if (form.getValues('eigentumsform') === 'allein' && form.getValues('miteigentuemer').length > 0) {
-        setDialog('miteigentuemer')
-        return
-      }
-      return absenden()
-    },
-    (fehler) => zumErstenFehler(Object.keys(fehler))
-  )
+  // handleSubmit runs inside the submit event, never during render.
+  const speichern = (ereignis: FormEvent<HTMLFormElement>) =>
+    form.handleSubmit(
+      () => {
+        // EC-6: switching to sole ownership removes stored co-owners - only after confirmation.
+        if (form.getValues('eigentumsform') === 'allein' && form.getValues('miteigentuemer').length > 0) {
+          setDialog('miteigentuemer')
+          return
+        }
+        return absenden()
+      },
+      (fehler) => zumErstenFehler(Object.keys(fehler))
+    )(ereignis)
 
   function abbrechen() {
     form.reset() // AC-16: back to the stored state
