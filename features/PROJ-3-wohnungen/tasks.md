@@ -26,8 +26,8 @@ Pfade ohne Präfix liegen unter `src/features/wohnungen/`; Routen unter `src/app
 
 ## Ebene 3 — Server Actions & Betragsfeld
 
-- [ ] T5 [P]  Server Actions `wohnungSpeichern`, `wohnungLoeschen`: Zugang prüfen (fail closed, wie `seiteSchuetzen`), Schema mit Server-Stichtag/aktuellem Jahr, Datenmodul aufrufen, `{ ok: false, code, feld? }` zurückgeben; Protokoll nur Bereich, Datensatz-ID, Code – Datenbankfehler vorher auf Code reduziert + Test (Fehlerabbildung, keine Eingabewerte im Protokoll, Ablehnung ohne Zugang)  · files: src/features/wohnungen/wohnung.actions.ts, src/features/wohnungen/wohnung.actions.test.ts  · → AC-7, AC-8, AC-9, AC-16, AC-19, AC-20, AC-21, AC-22, AC-23, AC-24, AC-29, AC-30, AC-32, AC-36, EC-1, EC-3
-- [ ] T6 [P]  Betragsfeld für Beträge/Dezimalzahlen in deutscher Schreibweise (Anzeige „1.234,56“, Prüfung über das Schema) + Test  · files: src/features/wohnungen/components/betrag-feld.tsx, src/features/wohnungen/components/betrag-feld.test.tsx  · → AC-19, AC-20
+- [x] T5 [P]  Server Actions `wohnungSpeichern`, `wohnungLoeschen`: Zugang prüfen (fail closed, wie `seiteSchuetzen`), Schema mit Server-Stichtag/aktuellem Jahr, Datenmodul aufrufen, `{ ok: false, code, feld? }` zurückgeben; Protokoll nur Bereich, Datensatz-ID, Code – Datenbankfehler vorher auf Code reduziert + Test (Fehlerabbildung, keine Eingabewerte im Protokoll, Ablehnung ohne Zugang)  · files: src/features/wohnungen/wohnung.actions.ts, src/features/wohnungen/wohnung.actions.test.ts  · → AC-7, AC-8, AC-9, AC-16, AC-19, AC-20, AC-21, AC-22, AC-23, AC-24, AC-29, AC-30, AC-32, AC-36, EC-1, EC-3
+- [x] T6 [P]  Betragsfeld für Beträge/Dezimalzahlen in deutscher Schreibweise (Anzeige „1.234,56“, Prüfung über das Schema) + Test  · files: src/features/wohnungen/components/betrag-feld.tsx, src/features/wohnungen/components/betrag-feld.test.tsx  · → AC-19, AC-20
 
 ## Ebene 4 — Liste & Registerkarten
 
