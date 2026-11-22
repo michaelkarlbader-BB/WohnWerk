@@ -11,7 +11,7 @@
 **Anwendbares Recht:** DSGVO (EU/DE) inkl. BDSG, TDDDG, DDG – Regeln in `docs/law/gdpr.md`
 **Datenschutz-Stufe:** standard (`docs/PRD.md` → Rahmenbedingungen)
 **Verantwortlicher:** Michael Bader (Privatperson), Anschrift: siehe Impressum – ändert sich bei gewerblichem Angebot
-**Zuletzt geprüft:** 2026-11-14 (PROJ-1 nach technischem Entwurf, PROJ-2)
+**Zuletzt geprüft:** 2026-11-18 (PROJ-3 bei der Spezifikation; davor PROJ-1, PROJ-2 am 2026-11-14)
 
 ---
 
@@ -25,6 +25,7 @@
 | E-Mails zum Konto versenden (PROJ-1) | E-Mail-Adresse, Link-Token, Mailinhalt (Bestätigung, Passwort, E-Mail-Wechsel, „bereits registriert“, Sicherheitshinweis) | Nutzer, Eingeladene | Art. 6 Abs. 1 lit. b DSGVO; Sicherheitshinweise zusätzlich Art. 32 | in WohnWerk nur für den Versand; Versandprotokolle beim Mail-Dienst – Dauer **nicht ermittelt** | Supabase (Entwicklung), Brevo (App-Mails; ab Go-live alle Mails) |
 | Fehler protokollieren (PROJ-1, PROJ-2) | Fehlermeldung, Zeitpunkt, aufgerufene Adresse (nur Bereich + Datensatz-ID); **ohne** Passwort, Token, vollständige E-Mail-Adresse oder Eingabewerte | Nutzer | Art. 6 Abs. 1 lit. f DSGVO (Betrieb und Fehlerbehebung) | Server-Protokoll laut Vercel – **nicht ermittelt**; Fehler-Tracking-Dienst wird bei `/deploy` entschieden | Vercel |
 | Darstellung und Fenstergröße merken (PROJ-2) | Hell/Dunkel/Wie System, Fenster maximiert ja/nein – kein Personenbezug im Wert | Nutzer des Geräts | kein personenbezogenes Datum im Wert; Zugriff auf das Endgerät nach § 25 Abs. 2 Nr. 2 TDDDG (vom Nutzer ausdrücklich gewählt) | bis der Nutzer die Browserdaten löscht bzw. 1 Jahr (Cookie); „Wiederherstellen“ löscht das Cookie | keine (nur im Browser) |
+| Wohnungen verwalten (PROJ-3) | Anschrift, Grundbuchangaben, Kauf-/Verkaufs- und Steuerdaten, Hausgeld und Jahresabrechnungen, Freitext-Notiz (des Nutzers); Name der Verwaltung, Ansprechpartner, Telefon, E-Mail (Dritte); Namen und Anteile der Miteigentümer (Dritte) | Nutzer; Ansprechpartner der WEG-Verwaltung; Miteigentümer | Nutzer: Art. 6 Abs. 1 lit. b DSGVO (Nutzungsvertrag); Dritte: Art. 6 Abs. 1 lit. f DSGVO (berechtigtes Interesse des Nutzers an der Verwaltung seines Eigentums; geschäftliche Kontaktdaten bzw. Grundbuch-Miteigentum, erwartbar) | bis der Nutzer die Wohnung oder sein Konto löscht (sofort, mit allen abhängigen Einträgen); verkaufte Wohnungen bleiben bis zur Löschung durch den Nutzer (eigene steuerliche Nachweispflicht) | Supabase, Vercel |
 
 ### Gerätespeicher (Cookies / localStorage, § 25 TDDDG)
 
@@ -40,7 +41,7 @@ Für die Datenschutzerklärung: WohnWerk setzt **keine** Analyse-, Werbe- oder T
 
 ## Besondere Kategorien (Art. 9 DSGVO)
 
-- keine in PROJ-1 und PROJ-2. Hinweis für spätere Features: Mieterdaten sind personenbezogene Daten Dritter, aber nach aktuellem Stand keine besonderen Kategorien.
+- keine in PROJ-1, PROJ-2 und PROJ-3 (Notizfelder sind für Wohnungsangaben gedacht; keine Gesundheits- o. ä. Angaben vorgesehen). Hinweis für spätere Features: Mieterdaten sind personenbezogene Daten Dritter, aber nach aktuellem Stand keine besonderen Kategorien.
 
 ## Auftragsverarbeiter
 
@@ -81,6 +82,6 @@ Für die Datenschutzerklärung: WohnWerk setzt **keine** Analyse-, Werbe- oder T
 
 ## Für einen Anwalt / Datenschutzberater
 
-- **Rollen bei Mieterdaten, sobald andere Vermieter WohnWerk nutzen:** Jeder Vermieter erfasst Daten seiner Mieter. Ist der Betreiber von WohnWerk dann Auftragsverarbeiter der Vermieter (mit AVV zwischen WohnWerk und jedem Nutzer, z. B. in den AGB) – und welche Pflichten folgen daraus für den Betreiber als Privatperson bzw. später als Unternehmen?
+- **Rollen bei Mieterdaten, sobald andere Vermieter WohnWerk nutzen:** Jeder Vermieter erfasst Daten seiner Mieter, der Ansprechpartner seiner WEG-Verwaltungen und seiner Miteigentümer (PROJ-3). Ist der Betreiber von WohnWerk dann Auftragsverarbeiter der Vermieter (mit AVV zwischen WohnWerk und jedem Nutzer, z. B. in den AGB) – und welche Pflichten folgen daraus für den Betreiber als Privatperson bzw. später als Unternehmen?
 - **CAPTCHA ohne Einwilligung:** Cloudflare Turnstile wird auf Anmelde- und Registrierungsformularen geladen und verarbeitet IP- und Browsersignale. Reicht hier „unbedingt erforderlich“ nach § 25 Abs. 2 Nr. 2 TDDDG plus Information in der Datenschutzerklärung, oder ist eine Einwilligung nötig? Kurz mitbestätigen lassen: Das 1-Jahres-Cookie für „Fenster maximiert“ und der localStorage-Eintrag für die Darstellung werden nur nach ausdrücklicher Wahl des Nutzers gesetzt – ebenfalls ohne Einwilligung zulässig?
 - **Impressumspflicht als Privatperson:** Ist für eine nur privat genutzte, aber öffentlich erreichbare Web-App mit Anmeldeseite ein Impressum nach DDG nötig – und ab wann (Einladung erster Testnutzer, gewerbliches Angebot)?
