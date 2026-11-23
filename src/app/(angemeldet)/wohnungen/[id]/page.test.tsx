@@ -17,10 +17,15 @@ vi.mock('@/features/wohnungen/wohnung.data', async (original) => {
   return { ...echt, wohnungLesen: h.lesen }
 })
 
-import WohnungSeite, { metadata } from './page'
+import * as modul from './page'
 
+const WohnungSeite = modul.default
 const ID = '11111111-1111-4111-8111-111111111111'
 const seite = (id: string) => WohnungSeite({ params: Promise.resolve({ id }) })
+const titel = async (id: string) =>
+  (await (modul as unknown as { generateMetadata: (p: unknown) => Promise<{ title: unknown }> }).generateMetadata({
+    params: Promise.resolve({ id }),
+  })).title
 
 beforeEach(() => {
   h.schuetzen.mockReset().mockResolvedValue({ id: 'u1' })
@@ -33,8 +38,21 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers())
 
 describe('apartment detail route', () => {
-  it('keeps the tab title free of record data (AC-35)', () => {
-    expect(metadata.title).toBe('Wohnungen')
+  it('keeps the tab title free of record data (AC-35)', async () => {
+    expect(await titel(ID)).toBe('Wohnungen')
+  })
+
+  it('names a missing, foreign or malformed apartment like any unknown address (BUG-4, PROJ-2 AC-36)', async () => {
+    h.lesen.mockResolvedValue(null)
+    expect(await titel(ID)).toBe('Seite nicht gefunden')
+    h.lesen.mockClear()
+    expect(await titel('gibt-es-nicht')).toBe('Seite nicht gefunden')
+    expect(h.lesen).not.toHaveBeenCalled()
+  })
+
+  it('keeps the area title when the apartment cannot be loaded - the page shows the error (BUG-4)', async () => {
+    h.lesen.mockRejectedValue(new Error('Musterstraße 5'))
+    expect(await titel(ID)).toBe('Wohnungen')
   })
 
   it('checks access before reading anything (BUG-2, AC-32)', async () => {

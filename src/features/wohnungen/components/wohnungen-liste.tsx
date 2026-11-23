@@ -137,10 +137,11 @@ export function WohnungenListe({ wohnungen, stichtag }: WohnungenListeProps) {
 
   return (
     <div className="space-y-3 p-3 md:p-4">
-      <div className="flex min-h-11 items-center gap-2 md:min-h-0">
+      {/* BUG-5: the whole 44 px row is the target on the phone (PROJ-2 AC-26), not just the 24 px switch. */}
+      <Label className="flex min-h-11 w-fit items-center gap-2 md:min-h-0">
         <Switch id="verkaufte-anzeigen" checked={verkaufteAnzeigen} onCheckedChange={setVerkaufteAnzeigen} />
-        <Label htmlFor="verkaufte-anzeigen">Verkaufte anzeigen</Label>
-      </div>
+        Verkaufte anzeigen
+      </Label>
 
       {zeilen.length === 0 ? (
         <p className="text-muted-foreground">Keine aktiven Wohnungen – verkaufte zeigt „Verkaufte anzeigen“.</p>

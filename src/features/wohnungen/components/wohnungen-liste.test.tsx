@@ -116,6 +116,16 @@ describe('WohnungenListe', () => {
     expect(zelle[4].textContent).toBe('Angaben unvollständig')
   })
 
+  it('gives "Verkaufte anzeigen" a 44 px row on the phone that switches it (BUG-5, PROJ-2 AC-26)', () => {
+    aufbauen()
+    const schalter = screen.getByRole('switch', { name: 'Verkaufte anzeigen' })
+    const zeile = schalter.closest('label')
+    expect(zeile).not.toBeNull()
+    expect(zeile).toHaveClass('min-h-11') // 44 px below md
+    fireEvent.click(screen.getByText('Verkaufte anzeigen'))
+    expect(schalter).toBeChecked()
+  })
+
   it('hides sold apartments until "Verkaufte anzeigen" is on (AC-3, EC-7)', () => {
     aufbauen()
     expect(namen()).not.toContain('WE 1')

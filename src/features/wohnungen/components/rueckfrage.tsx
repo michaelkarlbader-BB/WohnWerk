@@ -91,6 +91,7 @@ export function EintragDialog({ offen, titel, children, onUebernehmen, onAbbrech
         <DialogTitle className="titlebar truncate px-2 py-1 text-base md:text-sm">{titel}</DialogTitle>
         <DialogDescription className="sr-only">Eintrag erfassen; gespeichert wird er mit der Wohnung.</DialogDescription>
         <form
+          method="post" // BUG-1 / AC-35: never a GET with the inputs in the address
           noValidate
           className="grid gap-3 p-3"
           onSubmit={(ereignis) => {

@@ -59,7 +59,7 @@ describe('RegisterKaufAfa', () => {
     ]) {
       expect(feld(name)).toBeInTheDocument()
     }
-    expect(screen.getAllByRole('radio').map((r) => r.closest('div')?.textContent)).toEqual([
+    expect(screen.getAllByRole('radio').map((r) => r.closest('label')?.textContent)).toEqual([
       'in %',
       'in €',
       'noch nicht festgelegt',

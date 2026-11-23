@@ -34,10 +34,12 @@ function zuNiedrigeBedienelemente(page: Page): Promise<string[]> {
     for (const element of document.querySelectorAll<HTMLElement>(auswahl)) {
       const sichtbar = element.checkVisibility({ visibilityProperty: true })
       if (!sichtbar || (element as HTMLButtonElement).disabled) continue
-      const ziel =
-        element instanceof HTMLInputElement && element.type === 'checkbox'
-          ? (element.closest('label') ?? element)
-          : element
+      // A checkbox, switch or radio button is tapped through its label row (PROJ-3 BUG-5): the
+      // row must be 44 px high. Without an enclosing label the control itself is measured.
+      const ueberZeile =
+        (element instanceof HTMLInputElement && element.type === 'checkbox') ||
+        ['checkbox', 'switch', 'radio'].includes(element.getAttribute('role') ?? '')
+      const ziel = ueberZeile ? (element.closest('label') ?? element) : element
       const hoehe = ziel.getBoundingClientRect().height
       if (hoehe < 44) {
         zuNiedrig.push(`${element.tagName} "${(element.textContent || element.getAttribute('aria-label') || '').trim()}" ${hoehe}px`)

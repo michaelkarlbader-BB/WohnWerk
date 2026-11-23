@@ -46,10 +46,11 @@ function GrundanteilArt() {
             ['euro', 'in €'],
           ] as const
         ).map(([wert, beschriftung]) => (
-          <div key={wert} className="flex min-h-11 items-center gap-2 md:min-h-0">
+          // BUG-5: the whole 44 px row is the target on the phone (PROJ-2 AC-26).
+          <Label key={wert} className="flex min-h-11 items-center gap-2 md:min-h-0">
             <RadioGroupItem id={`grundanteil-${wert}`} value={wert} />
-            <Label htmlFor={`grundanteil-${wert}`}>{beschriftung}</Label>
-          </div>
+            {beschriftung}
+          </Label>
         ))}
       </RadioGroup>
     </FeldZeile>
@@ -69,10 +70,10 @@ function AfaModell() {
         onValueChange={field.onChange}
       >
         {[{ wert: '', beschriftung: 'noch nicht festgelegt' }, ...AFA_MODELLE].map(({ wert, beschriftung }) => (
-          <div key={wert || 'leer'} className="flex min-h-11 items-center gap-2 md:min-h-0">
+          <Label key={wert || 'leer'} className="flex min-h-11 w-fit items-center gap-2 md:min-h-0">
             <RadioGroupItem id={`afa-${wert || 'leer'}`} value={wert} />
-            <Label htmlFor={`afa-${wert || 'leer'}`}>{beschriftung}</Label>
-          </div>
+            {beschriftung}
+          </Label>
         ))}
       </RadioGroup>
     </FeldZeile>
@@ -83,9 +84,12 @@ function SonderAfa() {
   const { control } = useFormContext<WohnungFormular>()
   const { field } = useController({ control, name: 'sonderAfa' })
   return (
-    <div className="flex min-h-11 items-center gap-2 md:col-start-2 md:min-h-0 md:pl-[13.25rem]">
-      <Checkbox id={feldId('sonderAfa')} checked={field.value} onCheckedChange={(wert) => field.onChange(wert === true)} />
-      <Label htmlFor={feldId('sonderAfa')}>Sonder-AfA § 7b EStG</Label>
+    <div className="md:col-start-2 md:pl-[13.25rem]">
+      {/* BUG-5: the whole 44 px row is the target on the phone (PROJ-2 AC-26). */}
+      <Label className="flex min-h-11 w-fit items-center gap-2 md:min-h-0">
+        <Checkbox id={feldId('sonderAfa')} checked={field.value} onCheckedChange={(wert) => field.onChange(wert === true)} />
+        Sonder-AfA § 7b EStG
+      </Label>
     </div>
   )
 }

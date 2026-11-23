@@ -166,8 +166,11 @@ test('the status bar shows status text, count and the signed-in user (AC-21)', a
   await expect(felder.nth(1)).toHaveText('3 Testeinträge')
   await expect(felder.nth(2)).toHaveText(/^Angemeldet: .+/)
 
-  // An area that reports no count leaves the field empty.
+  // An area that reports no count leaves the field empty. Since PROJ-3 the apartments report
+  // theirs (PROJ-3 AC-4); the account page reports none (BUG-3).
   await page.goto('/wohnungen')
+  await expect(page.locator('footer > *').nth(1)).toHaveText(/^(1 Wohnung|\d+ Wohnungen)$/)
+  await page.goto('/konto')
   await expect(page.locator('footer > *').nth(1)).toHaveText('')
 })
 

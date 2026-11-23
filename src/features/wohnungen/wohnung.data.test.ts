@@ -157,9 +157,31 @@ describe.skipIf(!BEREIT)('apartments in the Dev database', () => {
     const neueId = id()
     const w = eingabe()
     expect(await wohnungSpeichern({ neu: true, id: neueId, version: 0, eingabe: w })).toEqual({ ok: true, version: 1 })
-    expect(await wohnungSpeichern({ neu: true, id: neueId, version: 0, eingabe: w })).toEqual({ ok: true, version: 1 })
+    expect(await wohnungSpeichern({ neu: true, id: neueId, version: 0, eingabe: w })).toEqual({ ok: true, version: 2 })
     const { data } = await a.from('apartments').select('id').eq('id', neueId)
     expect(data).toHaveLength(1)
+  })
+
+  it('keeps a correction made before repeating a "new" request whose answer got lost (BUG-2, EC-3)', async () => {
+    const neueId = id()
+    const w = eingabe({ notiz: null })
+    expect(await wohnungSpeichern({ neu: true, id: neueId, version: 0, eingabe: w })).toEqual({ ok: true, version: 1 })
+    const korrigiert = { ...w, notiz: 'nach Abbruch geändert' }
+    expect(await wohnungSpeichern({ neu: true, id: neueId, version: 0, eingabe: korrigiert })).toEqual({ ok: true, version: 2 })
+    expect((await wohnungLesen(neueId))?.notiz).toBe('nach Abbruch geändert')
+  })
+
+  it('reports a conflict when a "new" request repeats after the apartment was changed meanwhile (BUG-2, AC-30)', async () => {
+    const neueId = id()
+    const w = eingabe()
+    expect(await wohnungSpeichern({ neu: true, id: neueId, version: 0, eingabe: w })).toEqual({ ok: true, version: 1 })
+    const anders = { ...w, notiz: 'anderer Tab' }
+    expect(await wohnungSpeichern({ neu: false, id: neueId, version: 1, eingabe: anders })).toEqual({ ok: true, version: 2 })
+    expect(await wohnungSpeichern({ neu: true, id: neueId, version: 0, eingabe: { ...w, notiz: 'Wiederholung' } })).toEqual({
+      ok: false,
+      code: 'konflikt',
+    })
+    expect((await wohnungLesen(neueId))?.notiz).toBe('anderer Tab')
   })
 
   it('rejects a save based on an old version and keeps the first one (AC-30)', async () => {

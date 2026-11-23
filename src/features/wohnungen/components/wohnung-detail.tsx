@@ -277,7 +277,8 @@ export function WohnungDetail({ wohnung, stichtag }: WohnungDetailProps) {
 
   return (
     <FormProvider {...form}>
-      <form noValidate onSubmit={speichern} className="grid gap-3 p-3 md:p-4" aria-label={kopf}>
+      {/* BUG-1 / AC-35: method="post" - submitted before hydration, the inputs go into the body, never into the address. */}
+      <form method="post" noValidate onSubmit={speichern} className="grid gap-3 p-3 md:p-4" aria-label={kopf}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="min-w-0 break-words text-lg font-bold md:text-base">{kopf}</h2>
           <div className="flex gap-2">

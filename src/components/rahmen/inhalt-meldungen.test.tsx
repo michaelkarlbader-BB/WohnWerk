@@ -56,6 +56,25 @@ describe('Schiefgelaufen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }))
     expect(onErneut).toHaveBeenCalledTimes(1)
   })
+
+  it('"Zu den Wohnungen" still works when the apartment list itself failed (PROJ-3 BUG-6, AC-32)', () => {
+    nav.pfad = '/wohnungen'
+    const onErneut = vi.fn()
+    render(imRahmen(<Schiefgelaufen onErneut={onErneut} />))
+
+    fireEvent.click(screen.getByRole('link', { name: 'Zu den Wohnungen' }))
+    expect(onErneut).toHaveBeenCalledTimes(1) // the list is loaded again
+  })
+
+  it('"Zu den Wohnungen" navigates as usual from any other area (AC-32)', () => {
+    nav.pfad = '/konto'
+    const onErneut = vi.fn()
+    render(imRahmen(<Schiefgelaufen onErneut={onErneut} />))
+
+    fireEvent.click(screen.getByRole('link', { name: 'Zu den Wohnungen' }))
+    expect(nav.push).toHaveBeenCalledExactlyOnceWith('/wohnungen')
+    expect(onErneut).not.toHaveBeenCalled()
+  })
 })
 
 describe('LadePlatzhalter', () => {

@@ -31,10 +31,11 @@ function Eigentumsform() {
           ['mit', 'Miteigentum'],
         ] as const
       ).map(([wert, beschriftung]) => (
-        <div key={wert} className="flex min-h-11 items-center gap-2 md:min-h-0">
+        // BUG-5: the whole 44 px row is the target on the phone (PROJ-2 AC-26).
+        <Label key={wert} className="flex min-h-11 items-center gap-2 md:min-h-0">
           <RadioGroupItem id={`eigentum-${wert}`} value={wert} />
-          <Label htmlFor={`eigentum-${wert}`}>{beschriftung}</Label>
-        </div>
+          {beschriftung}
+        </Label>
       ))}
     </RadioGroup>
   )

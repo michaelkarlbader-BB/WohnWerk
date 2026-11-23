@@ -131,6 +131,38 @@ describe('WohnungDetail', () => {
     expect(screen.getByTestId('sonde')).toHaveTextContent('gespeichert | WE 03 – Musterstraße 5')
   })
 
+  it('never lets a form fall back to a GET with the inputs in the address, not even before hydration (BUG-1, AC-35)', () => {
+    aufbauen()
+    tabOeffnen('Hausgeld')
+    fireEvent.click(screen.getByRole('button', { name: 'Vorauszahlung hinzufügen…' }))
+    const formulare = [...document.querySelectorAll('form')]
+    expect(formulare).toHaveLength(2) // the apartment form and the entry dialog
+    for (const formular of formulare) expect(formular.getAttribute('method')).toBe('post')
+  })
+
+  it('gives every radio button and checkbox a 44 px row on the phone that switches it (BUG-5, PROJ-2 AC-26)', () => {
+    aufbauen()
+    const kontrollen: Element[] = []
+    const sammeln = () => kontrollen.push(...document.querySelectorAll('[role=radio], [role=checkbox], [role=switch]'))
+    tabOeffnen('Kauf & AfA')
+    sammeln()
+    tabOeffnen('Eigentum')
+    sammeln()
+    tabOeffnen('Hausgeld')
+    fireEvent.click(screen.getByRole('button', { name: 'Jahresabrechnung hinzufügen…' }))
+    sammeln()
+    expect(kontrollen).toHaveLength(2 + 5 + 1 + 2 + 2) // land share, AfA models, § 7b, ownership, result
+
+    for (const kontrolle of kontrollen) {
+      const zeile = kontrolle.closest('label')
+      expect(zeile, kontrolle.id).not.toBeNull()
+      expect(zeile).toHaveClass('min-h-11') // 44 px below md
+    }
+    // Tapping the text of the row switches the control.
+    fireEvent.click(within(screen.getByRole('dialog')).getByText('Rückzahlung'))
+    expect(within(screen.getByRole('dialog')).getByRole('radio', { name: 'Rückzahlung' })).toBeChecked()
+  })
+
   it('saves all tabs together with id and version and confirms it (AC-16)', async () => {
     aufbauen()
     fireEvent.change(feld(/^Lage\/Etage/), { target: { value: '2. OG' } })

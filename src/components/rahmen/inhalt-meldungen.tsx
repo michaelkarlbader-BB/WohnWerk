@@ -1,15 +1,31 @@
 'use client'
 
+import { usePathname } from 'next/navigation'
 import type { ReactNode } from 'react'
 import { MessageBox } from '@/components/retro/window'
 import { Button } from '@/components/ui/button'
-import { STARTPFAD } from './navigation.rules'
+import { istAktuelleAnsicht, STARTPFAD } from './navigation.rules'
 import { RahmenLink, useRahmenLaden } from './rahmen-kontext'
 
-function ZuDenWohnungen() {
+/**
+ * `onHier`: what the link does when the apartments are the page already shown - choosing the
+ * current view does nothing in the frame (EC-1), so an error on the list itself would leave the
+ * link without effect (PROJ-3 BUG-6).
+ */
+function ZuDenWohnungen({ onHier }: { onHier?: () => void }) {
+  const pfad = usePathname()
   return (
     <Button asChild variant="outline">
-      <RahmenLink href={STARTPFAD}>Zu den Wohnungen</RahmenLink>
+      <RahmenLink
+        href={STARTPFAD}
+        onClick={(ereignis) => {
+          if (!onHier || !istAktuelleAnsicht(pfad, STARTPFAD)) return
+          ereignis.preventDefault()
+          onHier()
+        }}
+      >
+        Zu den Wohnungen
+      </RahmenLink>
     </Button>
   )
 }
@@ -42,7 +58,7 @@ export function Schiefgelaufen({ onErneut }: { onErneut: () => void }) {
           <Button type="button" onClick={onErneut}>
             Erneut versuchen
           </Button>
-          <ZuDenWohnungen />
+          <ZuDenWohnungen onHier={onErneut} />
         </div>
       </MessageBox>
     </div>
