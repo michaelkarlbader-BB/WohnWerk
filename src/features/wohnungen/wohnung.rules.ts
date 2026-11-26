@@ -8,6 +8,8 @@ export type GrundanteilArt = 'euro' | 'prozent'
 export type AfaModell = 'linear_2' | 'linear_2_5' | 'linear_3' | 'degressiv_5a'
 export type Eigentumsform = 'allein' | 'mit'
 export type AbrechnungsErgebnis = 'nachzahlung' | 'rueckzahlung'
+/** PROJ-4 AC-1: bought, or built as owner-builder (Bauherr). */
+export type Erwerbsart = 'kauf' | 'herstellung'
 
 /** Calendar date as `YYYY-MM-DD`. */
 export type Datum = string
@@ -67,6 +69,18 @@ export type WohnungEingabe = {
   // Hausgeld
   vorauszahlungen: Vorauszahlung[]
   abrechnungen: Abrechnung[]
+  // Abschreibungsplan (PROJ-4)
+  erwerbsart: Erwerbsart
+  /** Only with `herstellung`. */
+  fertigstellung: Datum | null
+  /** Building basis from the cost statement / tax adviser; replaces the calculated basis. */
+  bmgKostenabrechnungCent: number | null
+  /** Only with Sonder-AfA § 7b. */
+  bauantrag: Datum | null
+  /** Only with degressive AfA and `herstellung`. */
+  baubeginn: Datum | null
+  /** Only with degressive AfA. */
+  wechseljahr: number | null
 }
 
 export type Wohnung = WohnungEingabe & { id: string; version: number }
