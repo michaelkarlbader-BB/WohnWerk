@@ -9,6 +9,7 @@ import type {
   Abrechnung,
   AfaModell,
   Eigentumsform,
+  Erwerbsart,
   GrundanteilArt,
   ListenWohnung,
   Miteigentuemer,
@@ -166,6 +167,13 @@ export function zeileZuWohnung(z: Zeile): Wohnung {
         })
       )
       .sort((a, b) => b.jahr - a.jahr),
+    // PROJ-4
+    erwerbsart: (s(z.acquisition_type) ?? 'kauf') as Erwerbsart,
+    fertigstellung: s(z.completion_date),
+    bmgKostenabrechnungCent: n(z.building_basis_cents),
+    bauantrag: s(z.building_application_date),
+    baubeginn: s(z.construction_start_date),
+    wechseljahr: n(z.linear_switch_year),
   }
 }
 
@@ -208,6 +216,12 @@ export function speicherArgumente(neu: boolean, id: string, version: number, w: 
       sale_price_cents: w.verkaufspreisCent,
       ownership_type: w.eigentumsform,
       own_share_percent: dezimal(w.eigenerAnteilHundertstel, 2),
+      acquisition_type: w.erwerbsart,
+      completion_date: w.fertigstellung,
+      building_basis_cents: w.bmgKostenabrechnungCent,
+      building_application_date: w.bauantrag,
+      construction_start_date: w.baubeginn,
+      linear_switch_year: w.wechseljahr,
     },
     p_miteigentuemer: w.miteigentuemer.map((m) => ({
       id: m.id,

@@ -85,6 +85,12 @@ function eingabe(teil: Partial<WohnungEingabe> = {}): WohnungEingabe {
     miteigentuemer: [],
     vorauszahlungen: [],
     abrechnungen: [],
+    erwerbsart: 'kauf',
+    fertigstellung: null,
+    bmgKostenabrechnungCent: null,
+    bauantrag: null,
+    baubeginn: null,
+    wechseljahr: null,
     ...teil,
   }
 }
@@ -291,6 +297,79 @@ describe.skipIf(!BEREIT)('apartments in the Dev database', () => {
     expect(negativ).toEqual({ ergebnis: 'ungueltig' })
     const { data: leer } = await a.rpc('save_apartment', { ...args, p_daten: { ...args.p_daten, note: '' } })
     expect(leer).toEqual({ ergebnis: 'ungueltig' })
+    expect(await wohnungLesen(neueId)).toBeNull()
+  })
+
+  it('saves and reads back the depreciation inputs of PROJ-4 (AC-2)', async () => {
+    const w = eingabe({
+      afaModell: 'degressiv_5a',
+      sonderAfa: true,
+      erwerbsart: 'herstellung',
+      fertigstellung: '2025-01-01',
+      bmgKostenabrechnungCent: 100_000_000,
+      bauantrag: '2023-06-01',
+      baubeginn: '2023-11-02',
+      wechseljahr: 2040,
+    })
+    const neueId = id()
+    expect(await wohnungSpeichern({ neu: true, id: neueId, version: 0, eingabe: w })).toEqual({ ok: true, version: 1 })
+    expect(await wohnungLesen(neueId)).toEqual({ ...w, id: neueId, version: 1 })
+
+    // AC-2: a change of a new field alone goes through the version check like any other
+    const geaendert = { ...w, wechseljahr: 2041 }
+    expect(await wohnungSpeichern({ neu: false, id: neueId, version: 1, eingabe: geaendert })).toEqual({ ok: true, version: 2 })
+    expect(await wohnungSpeichern({ neu: false, id: neueId, version: 1, eingabe: { ...w, wechseljahr: 2042 } })).toEqual({
+      ok: false,
+      code: 'konflikt',
+    })
+    expect((await wohnungLesen(neueId))?.wechseljahr).toBe(2041)
+  })
+
+  it('gives an apartment without the new inputs the acquisition type "kauf" (design.md → Bestehende Wohnungen)', async () => {
+    const neueId = id()
+    const args = speicherArgumente(true, neueId, 0, eingabe())
+    const { acquisition_type: _ohne, ...ohneErwerbsart } = args.p_daten
+    const { data } = await a.rpc('save_apartment', { ...args, p_daten: ohneErwerbsart })
+    expect(data).toEqual({ ergebnis: 'ok', version: 1 })
+    expect((await wohnungLesen(neueId))?.erwerbsart).toBe('kauf')
+  })
+
+  it.each([
+    ['unknown acquisition type', { acquisition_type: 'geschenkt' }],
+    ['completion date with a purchase', { completion_date: '2024-01-01' }],
+    ['building basis of 0', { building_basis_cents: 0 }],
+    ['application date without § 7b', { building_application_date: '2023-01-01' }],
+    ['construction start without degressive + herstellung', { acquisition_type: 'herstellung', construction_start_date: '2024-01-01' }],
+    ['switch year without degressive', { afa_model: 'linear_2', linear_switch_year: 2040 }],
+    ['switch year outside 1800–2200', { afa_model: 'degressiv_5a', linear_switch_year: 2201 }],
+    [
+      'construction start before the application',
+      {
+        afa_model: 'degressiv_5a',
+        special_afa_7b: true,
+        acquisition_type: 'herstellung',
+        building_application_date: '2024-02-01',
+        construction_start_date: '2024-01-01',
+      },
+    ],
+    [
+      'completion before the construction start',
+      {
+        afa_model: 'degressiv_5a',
+        acquisition_type: 'herstellung',
+        construction_start_date: '2024-06-01',
+        completion_date: '2024-05-31',
+      },
+    ],
+    [
+      'completion before the application',
+      { special_afa_7b: true, acquisition_type: 'herstellung', building_application_date: '2024-06-01', completion_date: '2024-05-31' },
+    ],
+  ])('rejects contradicting PROJ-4 inputs in the database: %s (AC-3, AC-4)', async (_, teil) => {
+    const neueId = id()
+    const args = speicherArgumente(true, neueId, 0, eingabe())
+    const { data } = await a.rpc('save_apartment', { ...args, p_daten: { ...args.p_daten, ...teil } })
+    expect(data).toEqual({ ergebnis: 'ungueltig' })
     expect(await wohnungLesen(neueId)).toBeNull()
   })
 

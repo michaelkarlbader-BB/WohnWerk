@@ -6,6 +6,7 @@ import type {
   AbrechnungsErgebnis,
   AfaModell,
   Eigentumsform,
+  Erwerbsart,
   GrundanteilArt,
   WohnungEingabe,
 } from './wohnung.rules'
@@ -59,6 +60,13 @@ export type WohnungFormular = {
   miteigentuemer: MiteigentuemerFormular[]
   vorauszahlungen: VorauszahlungFormular[]
   abrechnungen: AbrechnungFormular[]
+  // Abschreibungsplan (PROJ-4)
+  erwerbsart: Erwerbsart
+  fertigstellung: string
+  bmgKostenabrechnung: string
+  bauantrag: string
+  baubeginn: string
+  wechseljahr: string
 }
 
 // ---- Messages (German, shown under the field) ----------------------------------------------
@@ -99,6 +107,19 @@ export const MELDUNG = {
   vorauszahlungDoppelt:
     'Für dieses Datum gibt es schon eine Vorauszahlung – bitte den bestehenden Eintrag bearbeiten.',
   abrechnungDoppelt: 'Für dieses Jahr gibt es schon eine Abrechnung – bitte den bestehenden Eintrag bearbeiten.',
+  // PROJ-4
+  bmgNichtPositiv: 'Die Bemessungsgrundlage muss größer als 0 sein.',
+  datumBereich: (bis: number) => `Bitte gib ein Datum zwischen 1800 und ${bis} ein.`,
+  bauantragNachBeginn: (herstellung: boolean) =>
+    herstellung
+      ? 'Der Bauantrag darf nicht nach der Fertigstellung liegen.'
+      : 'Der Bauantrag darf nicht nach dem Übergang von Nutzen und Lasten liegen.',
+  baubeginnVorBauantrag: 'Der Baubeginn darf nicht vor dem Bauantrag liegen.',
+  baubeginnNachFertigstellung: 'Der Baubeginn darf nicht nach der Fertigstellung liegen.',
+  wechseljahrFormat: 'Bitte gib ein Jahr wie 2040 ein.',
+  wechseljahrZuFrueh: (ab: number) => `Der Wechsel ist frühestens ab ${ab} möglich (nach dem ersten Planjahr).`,
+  wechseljahrNach7b: (ab: number) =>
+    `Mit Sonder-AfA § 7b ist der Wechsel frühestens ab ${ab} möglich (nach den vier § 7b-Jahren).`,
 } as const
 
 // ---- German decimal numbers ---------------------------------------------------------------
@@ -316,6 +337,15 @@ export function wohnungSchema(aktuellesJahr: number) {
       miteigentuemer: z.array(miteigentuemerSchema).max(50),
       vorauszahlungen: z.array(vorauszahlungSchema).max(500),
       abrechnungen: z.array(abrechnungSchema(aktuellesJahr)).max(200),
+      erwerbsart: z.enum(['kauf', 'herstellung']),
+      // Checked below only where they apply (AC-1, AC-4): a hidden field never blocks saving.
+      fertigstellung: z.string(),
+      bmgKostenabrechnung: betrag().superRefine((wert, ctx) => {
+        if (cent(wert) === 0) ctx.addIssue({ code: 'custom', message: MELDUNG.bmgNichtPositiv })
+      }),
+      bauantrag: z.string(),
+      baubeginn: z.string(),
+      wechseljahr: z.string(),
     })
     .superRefine((f, ctx) => {
       const fehler = (pfad: (string | number)[], message: string) =>
@@ -382,6 +412,37 @@ export function wohnungSchema(aktuellesJahr: number) {
         if (jahre.has(j)) fehler(['abrechnungen', i, 'jahr'], MELDUNG.abrechnungDoppelt)
         jahre.add(j)
       })
+
+      // PROJ-4 AC-3: depreciation inputs, only those that apply to the chosen combination.
+      const g = geltendeFelder(f)
+      const datumImBereich = (feld: 'fertigstellung' | 'bauantrag' | 'baubeginn'): string | null => {
+        const t = f[feld].trim()
+        if (t === '') return null
+        if (!gueltigesDatum(t)) fehler([feld], MELDUNG.datum)
+        else if (Number(t.slice(0, 4)) < 1800 || Number(t.slice(0, 4)) > baujahrBis) {
+          fehler([feld], MELDUNG.datumBereich(baujahrBis))
+        } else return t
+        return null
+      }
+      const fertig = g.fertigstellung ? datumImBereich('fertigstellung') : null
+      const antrag = g.bauantrag ? datumImBereich('bauantrag') : null
+      const beginn = g.baubeginn ? datumImBereich('baubeginn') : null
+      const afaBeginn = g.fertigstellung ? fertig : uebergang
+
+      if (antrag && afaBeginn && antrag > afaBeginn) fehler(['bauantrag'], MELDUNG.bauantragNachBeginn(g.fertigstellung))
+      if (beginn && antrag && beginn < antrag) fehler(['baubeginn'], MELDUNG.baubeginnVorBauantrag)
+      else if (beginn && fertig && beginn > fertig) fehler(['baubeginn'], MELDUNG.baubeginnNachFertigstellung)
+
+      const wechsel = f.wechseljahr.trim()
+      if (g.wechseljahr && wechsel !== '') {
+        const zahl = /^\d{4}$/.test(wechsel) ? Number(wechsel) : NaN
+        if (!(zahl >= 1800 && zahl <= 2200)) fehler(['wechseljahr'], MELDUNG.wechseljahrFormat)
+        else if (afaBeginn) {
+          const erstesJahr = Number(afaBeginn.slice(0, 4))
+          if (f.sonderAfa && zahl < erstesJahr + 4) fehler(['wechseljahr'], MELDUNG.wechseljahrNach7b(erstesJahr + 4))
+          else if (zahl <= erstesJahr) fehler(['wechseljahr'], MELDUNG.wechseljahrZuFrueh(erstesJahr + 1))
+        }
+      }
     })
     .transform((f): WohnungEingabe => {
       const grundWert = hundertstel(f.grundanteil)
@@ -437,8 +498,34 @@ export function wohnungSchema(aktuellesJahr: number) {
           ruecklageCent: cent(a.ruecklage),
           umlagefaehigCent: cent(a.umlagefaehig),
         })),
+        // PROJ-4 AC-4: fields that no longer apply are emptied on save.
+        ...abschreibungsEingaben(f),
       }
     })
+}
+
+/** PROJ-4 AC-1, AC-4: which depreciation inputs apply to the chosen combination. */
+export function geltendeFelder(f: Pick<WohnungFormular, 'erwerbsart' | 'afaModell' | 'sonderAfa'>) {
+  const herstellung = f.erwerbsart === 'herstellung'
+  const degressiv = f.afaModell === 'degressiv_5a'
+  return {
+    fertigstellung: herstellung,
+    bauantrag: f.sonderAfa,
+    baubeginn: degressiv && herstellung,
+    wechseljahr: degressiv,
+  }
+}
+
+function abschreibungsEingaben(f: WohnungFormular) {
+  const g = geltendeFelder(f)
+  return {
+    erwerbsart: f.erwerbsart,
+    fertigstellung: g.fertigstellung ? leerZuNull(f.fertigstellung) : null,
+    bmgKostenabrechnungCent: cent(f.bmgKostenabrechnung),
+    bauantrag: g.bauantrag ? leerZuNull(f.bauantrag) : null,
+    baubeginn: g.baubeginn ? leerZuNull(f.baubeginn) : null,
+    wechseljahr: g.wechseljahr ? jahrZahl(f.wechseljahr) : null,
+  }
 }
 
 // ---- Stored values → form ------------------------------------------------------------------
@@ -480,6 +567,12 @@ export function leeresFormular(): WohnungFormular {
     miteigentuemer: [],
     vorauszahlungen: [],
     abrechnungen: [],
+    erwerbsart: 'kauf',
+    fertigstellung: '',
+    bmgKostenabrechnung: '',
+    bauantrag: '',
+    baubeginn: '',
+    wechseljahr: '',
   }
 }
 
@@ -541,5 +634,11 @@ export function alsFormular(w: WohnungEingabe): WohnungFormular {
       ruecklage: dezimalText(a.ruecklageCent, 2),
       umlagefaehig: dezimalText(a.umlagefaehigCent, 2),
     })),
+    erwerbsart: w.erwerbsart,
+    fertigstellung: t(w.fertigstellung),
+    bmgKostenabrechnung: dezimalText(w.bmgKostenabrechnungCent, 2),
+    bauantrag: t(w.bauantrag),
+    baubeginn: t(w.baubeginn),
+    wechseljahr: w.wechseljahr === null ? '' : String(w.wechseljahr),
   }
 }

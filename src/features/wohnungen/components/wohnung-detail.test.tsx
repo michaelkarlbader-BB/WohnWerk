@@ -70,6 +70,12 @@ function wohnung(teil: Partial<Wohnung> = {}): Wohnung {
     miteigentuemer: [],
     vorauszahlungen: [],
     abrechnungen: [],
+    erwerbsart: 'kauf',
+    fertigstellung: null,
+    bmgKostenabrechnungCent: null,
+    bauantrag: null,
+    baubeginn: null,
+    wechseljahr: null,
     ...teil,
   }
 }

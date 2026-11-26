@@ -348,8 +348,77 @@ export function abschreibungsplan(e: PlanEingabe, stichtag: Datum): PlanErgebnis
     bisherCent: zeilen.filter((z) => z.jahr < stichtagJahr).reduce((s, z) => s + z.summeCent, 0),
     bisherBisJahr: stichtagJahr - 1,
     vorschlagWechseljahr,
-    hinweise: [],
+    hinweise: hinweiseErmitteln(e, start.jahr, sonder, zeilen),
   }
+}
+
+// ---- Plausibility notes (rule 11; AC-16, AC-24, AC-25, EC-4, EC-8) ---------------------------------
+
+/** § 7 Abs. 5a: purchase contract or construction start in this window. */
+const DEGRESSIV_VON = '2023-10-01'
+const DEGRESSIV_BIS = '2029-09-30'
+
+const imDegressivZeitraum = (datum: Datum) => datum >= DEGRESSIV_VON && datum <= DEGRESSIV_BIS
+
+/** Fixed texts, in the order they are shown. Never a lock: the plan is calculated anyway. */
+export const HINWEIS_TEXT: Record<HinweisCode, string> = {
+  satz_3_vor_2023:
+    'Linear 3 % gilt nur bei Fertigstellung ab 2023 – bei Fertigstellung vor 2023 beträgt der Satz 2 % (vor 1925: 2,5 %).',
+  satz_2_vor_1925: 'Bei Fertigstellung vor 1925 beträgt der lineare Satz 2,5 %, nicht 2 %.',
+  satz_2_5_ab_1925:
+    'Linear 2,5 % gilt nur bei Fertigstellung vor 1925 – ab 1925 beträgt der Satz 2 % (ab 2023: 3 %).',
+  degressiv_kauf:
+    'Degressive AfA bei Kauf nur, wenn im Jahr der Fertigstellung gekauft wurde (Übergang) und der Kaufvertrag zwischen 01.10.2023 und 30.09.2029 liegt.',
+  degressiv_herstellung:
+    'Degressive AfA bei Herstellung nur, wenn der Baubeginn laut Baubeginnsanzeige zwischen 01.10.2023 und 30.09.2029 liegt – bitte Baubeginn prüfen bzw. eintragen.',
+  sonder_kauf_nicht_neu:
+    'Sonder-AfA § 7b bei Kauf nur, wenn bis zum Ende des Fertigstellungsjahres gekauft wurde – der Übergang liegt nicht im Jahr der Fertigstellung.',
+  baujahr_abweichend: 'Baujahr und Jahr des Fertigstellungsdatums weichen voneinander ab.',
+  sonder_bauantrag_fehlt: 'Bauantrag/Bauanzeige fehlt – keine Sonder-AfA § 7b berechnet.',
+  sonder_wohnflaeche_fehlt: 'Wohnfläche fehlt – keine Sonder-AfA § 7b berechnet.',
+  sonder_bauantrag_ausserhalb:
+    'Bauantrag außerhalb der § 7b-Zeiträume (01.09.2018–31.12.2021 und 01.01.2023–30.09.2029) – keine Sonder-AfA § 7b.',
+  sonder_baukosten_ueberschritten: 'Baukostenobergrenze überschritten – § 7b nicht möglich.',
+  sonder_nach_2026:
+    'Bei Bauantrag bis 31.12.2021 gibt es Sonder-AfA § 7b nur bis 2026 – die AfA beginnt später, keine Sonder-AfA.',
+  wechsel_ausserhalb:
+    'Das Wechseljahr liegt nicht mehr im Plan (nach dem Verkauf bzw. dem Planende) – der Plan bleibt durchgehend degressiv.',
+  sonder_pruefung_fest:
+    'WohnWerk prüft nicht, ob der Effizienzhaus-40-Standard (bei Bauantrag ab 2023) erreicht ist und die Wohnung zehn Jahre entgeltlich vermietet wird. Bei einem Verstoß wird die Sonder-AfA rückgängig gemacht.',
+}
+
+function hinweiseErmitteln(
+  e: PlanEingabe,
+  beginnJahr: number,
+  sonder: SonderPruefung | null,
+  zeilen: readonly PlanZeile[]
+): HinweisCode[] {
+  const codes: HinweisCode[] = []
+  const fj = fertigstellungsjahr(e)
+  const kauf = e.erwerbsart === 'kauf'
+  const degressiv = e.afaModell === 'degressiv_5a'
+  // Purchase: the AfA starts with the handover, so its year is the year of purchase.
+  const nichtNeuGekauft = kauf && fj !== null && beginnJahr !== fj
+
+  if (fj !== null) {
+    if (e.afaModell === 'linear_3' && fj < 2023) codes.push('satz_3_vor_2023')
+    if (e.afaModell === 'linear_2' && fj < 1925) codes.push('satz_2_vor_1925')
+    if (e.afaModell === 'linear_2_5' && fj >= 1925) codes.push('satz_2_5_ab_1925')
+  }
+  if (degressiv && kauf && (nichtNeuGekauft || (e.kaufdatum !== null && !imDegressivZeitraum(e.kaufdatum)))) {
+    codes.push('degressiv_kauf')
+  }
+  if (degressiv && !kauf && (e.baubeginn === null || !imDegressivZeitraum(e.baubeginn))) {
+    codes.push('degressiv_herstellung')
+  }
+  if (e.sonderAfa && nichtNeuGekauft) codes.push('sonder_kauf_nicht_neu')
+  if (e.fertigstellung !== null && e.baujahr !== null && jahrMonat(e.fertigstellung).jahr !== e.baujahr) {
+    codes.push('baujahr_abweichend')
+  }
+  if (sonder && !sonder.ok) codes.push(...sonder.gruende)
+  if (degressiv && e.wechseljahr !== null && !zeilen.some((z) => z.linearAb)) codes.push('wechsel_ausserhalb')
+  if (e.sonderAfa) codes.push('sonder_pruefung_fest')
+  return codes
 }
 
 /** Equal yearly amount = rest ÷ remaining years; one year or less left → the whole rest. */

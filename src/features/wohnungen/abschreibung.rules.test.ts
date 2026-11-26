@@ -4,6 +4,7 @@ import {
   anlageVEuro,
   euroGanzText,
   FEHLT,
+  HINWEIS_TEXT,
   MAX_PLANJAHRE,
   nutzungsdauer,
   type Plan,
@@ -263,7 +264,7 @@ describe('Sonder-AfA § 7b (AC-14 … AC-16)', () => {
     ['Bauantrag 2022', { bauantrag: '2022-06-01' }],
     ['Bauantrag vor 1.9.2018', { bauantrag: '2018-08-31' }],
     ['Baukostenobergrenze überschritten', { wohnflaecheHundertstel: 5_000 }], // 6.000 €/m² > 5.200
-    ['Bauantrag 2018–2021 und Beginn nach 2026', { bauantrag: '2021-05-01', fertigstellung: '2027-03-01' }],
+    ['Bauantrag 2018–2021 und Beginn nach 2026', { bauantrag: '2021-05-01', fertigstellung: '2027-03-01', wohnflaecheHundertstel: 11_000 }],
   ])('AC-16: %s → keine Sonder-AfA, reguläre AfA trotzdem', (_, teil) => {
     const p = plan(eingabe({ ...neubau, ...teil }))
     expect(p.kopf.sonderBmgCent).toBeNull()
@@ -368,5 +369,91 @@ describe('Fehlende Angaben und Grenzfälle (AC-22, EC-1 … EC-7)', () => {
     const b = plan(eingabe({ afaModell: 'linear_3' }))
     expect(zeile(a, 2021).afaCent).toBe(400_000)
     expect(zeile(b, 2021).afaCent).toBe(600_000)
+  })
+})
+
+describe('Plausibilitätshinweise (AC-16, AC-24, AC-25, EC-4, EC-8)', () => {
+  const hinweise = (teil: Partial<PlanEingabe>) => plan(eingabe(teil)).hinweise
+
+  // Ausgangsfall ohne jeden Hinweis: Kauf eines Altbaus 1990, linear 2 %.
+  it('ein stimmiger Fall hat keine Hinweise', () => {
+    expect(hinweise({})).toEqual([])
+  })
+
+  it.each([
+    ['satz_3_vor_2023', { afaModell: 'linear_3', baujahr: 2022, uebergang: '2022-05-01' }, { afaModell: 'linear_3', baujahr: 2023, uebergang: '2023-05-01' }],
+    ['satz_2_vor_1925', { baujahr: 1924 }, { baujahr: 1925 }],
+    ['satz_2_5_ab_1925', { afaModell: 'linear_2_5', baujahr: 1925 }, { afaModell: 'linear_2_5', baujahr: 1924 }],
+    [
+      'degressiv_kauf',
+      { afaModell: 'degressiv_5a', baujahr: 2024, uebergang: '2025-02-01', kaufdatum: '2024-12-01' },
+      { afaModell: 'degressiv_5a', baujahr: 2024, uebergang: '2024-11-01', kaufdatum: '2024-06-01' },
+    ],
+    [
+      'degressiv_kauf',
+      { afaModell: 'degressiv_5a', baujahr: 2023, uebergang: '2023-12-01', kaufdatum: '2023-09-30' },
+      { afaModell: 'degressiv_5a', baujahr: 2023, uebergang: '2023-12-01', kaufdatum: '2023-10-01' },
+    ],
+    [
+      'degressiv_herstellung',
+      { erwerbsart: 'herstellung', fertigstellung: '2025-03-01', baujahr: 2025, bmgKostenabrechnungCent: 1_000_000, afaModell: 'degressiv_5a', baubeginn: null },
+      { erwerbsart: 'herstellung', fertigstellung: '2025-03-01', baujahr: 2025, bmgKostenabrechnungCent: 1_000_000, afaModell: 'degressiv_5a', baubeginn: '2023-10-01' },
+    ],
+    [
+      'degressiv_herstellung',
+      { erwerbsart: 'herstellung', fertigstellung: '2030-03-01', baujahr: 2030, bmgKostenabrechnungCent: 1_000_000, afaModell: 'degressiv_5a', baubeginn: '2029-10-01' },
+      { erwerbsart: 'herstellung', fertigstellung: '2030-03-01', baujahr: 2030, bmgKostenabrechnungCent: 1_000_000, afaModell: 'degressiv_5a', baubeginn: '2029-09-30' },
+    ],
+    [
+      'sonder_kauf_nicht_neu',
+      { afaModell: 'linear_3', baujahr: 2024, uebergang: '2025-01-01', sonderAfa: true, bauantrag: '2023-02-01' },
+      { afaModell: 'linear_3', baujahr: 2024, uebergang: '2024-12-01', sonderAfa: true, bauantrag: '2023-02-01' },
+    ],
+    [
+      'baujahr_abweichend',
+      { erwerbsart: 'herstellung', fertigstellung: '1991-01-10', baujahr: 1990, bmgKostenabrechnungCent: 1_000_000 },
+      { erwerbsart: 'herstellung', fertigstellung: '1990-12-10', baujahr: 1990, bmgKostenabrechnungCent: 1_000_000 },
+    ],
+    [
+      'wechsel_ausserhalb',
+      { afaModell: 'degressiv_5a', wechseljahr: 2040, verkaufsdatum: '2039-12-31' },
+      { afaModell: 'degressiv_5a', wechseljahr: 2040, verkaufsdatum: '2040-01-31' },
+    ],
+  ] as const)('AC-24/EC-4: %s – mit Auslöser ja, ohne nein', (code, mit, ohne) => {
+    expect(hinweise(mit as Partial<PlanEingabe>)).toContain(code)
+    expect(hinweise(ohne as Partial<PlanEingabe>)).not.toContain(code)
+  })
+
+  const neubau: Partial<PlanEingabe> = {
+    erwerbsart: 'herstellung',
+    fertigstellung: '2025-06-15',
+    baujahr: 2025,
+    afaModell: 'linear_3',
+    sonderAfa: true,
+    bauantrag: '2023-03-01',
+    bmgKostenabrechnungCent: 30_000_000,
+    wohnflaecheHundertstel: 7_000,
+  }
+
+  it.each([
+    ['sonder_bauantrag_fehlt', { bauantrag: null }],
+    ['sonder_wohnflaeche_fehlt', { wohnflaecheHundertstel: null }],
+    ['sonder_bauantrag_ausserhalb', { bauantrag: '2022-06-01' }], // EC-8
+    ['sonder_baukosten_ueberschritten', { wohnflaecheHundertstel: 5_000 }],
+    ['sonder_nach_2026', { bauantrag: '2021-05-01', fertigstellung: '2027-03-01', baujahr: 2027, wohnflaecheHundertstel: 11_000 }],
+  ] as const)('AC-16: %s nennt den Grund, ohne Auslöser kein Grund', (code, teil) => {
+    expect(hinweise({ ...neubau, ...teil })).toContain(code)
+    expect(hinweise(neubau).filter((c) => c.startsWith('sonder_') && c !== 'sonder_pruefung_fest')).toEqual([])
+  })
+
+  it('AC-25: fester § 7b-Hinweis immer bei gewählter Sonder-AfA, sonst nie', () => {
+    expect(hinweise(neubau)).toEqual(['sonder_pruefung_fest'])
+    expect(hinweise({ ...neubau, sonderAfa: false })).toEqual([])
+    expect(HINWEIS_TEXT.sonder_pruefung_fest).toContain('Effizienzhaus-40')
+    expect(HINWEIS_TEXT.sonder_baukosten_ueberschritten).toBe('Baukostenobergrenze überschritten – § 7b nicht möglich.')
+  })
+
+  it('ohne Fertigstellungsjahr entfallen die Hinweise, die es brauchen', () => {
+    expect(hinweise({ afaModell: 'linear_3', baujahr: null })).toEqual([])
   })
 })

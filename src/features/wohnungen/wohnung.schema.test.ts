@@ -318,3 +318,100 @@ describe('round trip stored → form → stored', () => {
     expect(schema.parse(alsFormular(eingabe))).toEqual(eingabe)
   })
 })
+
+describe('depreciation inputs (PROJ-4 AC-1, AC-3, AC-4)', () => {
+  const bauherr = formular({
+    erwerbsart: 'herstellung',
+    afaModell: 'degressiv_5a',
+    sonderAfa: true,
+    fertigstellung: '2025-01-01',
+    bmgKostenabrechnung: '1.000.000',
+    bauantrag: '2023-06-01',
+    baubeginn: '2023-11-02',
+    wechseljahr: '2040',
+  })
+
+  it('stores all six inputs of a valid owner-builder apartment', () => {
+    expect(schema.parse(bauherr)).toMatchObject({
+      erwerbsart: 'herstellung',
+      fertigstellung: '2025-01-01',
+      bmgKostenabrechnungCent: 100_000_000,
+      bauantrag: '2023-06-01',
+      baubeginn: '2023-11-02',
+      wechseljahr: 2040,
+    })
+  })
+
+  it('starts a new apartment as "Kauf" with empty inputs', () => {
+    expect(schema.parse(formular())).toMatchObject({
+      erwerbsart: 'kauf',
+      fertigstellung: null,
+      bmgKostenabrechnungCent: null,
+      bauantrag: null,
+      baubeginn: null,
+      wechseljahr: null,
+    })
+  })
+
+  it('AC-3: rejects a building basis of 0 or below', () => {
+    expect(fehler(formular({ bmgKostenabrechnung: '0' }))).toEqual({ bmgKostenabrechnung: MELDUNG.bmgNichtPositiv })
+    expect(fehler(formular({ bmgKostenabrechnung: '-5' }))).toEqual({ bmgKostenabrechnung: MELDUNG.negativ })
+  })
+
+  it('AC-3: completion date from 1800 to current year + 3', () => {
+    expect(fehler({ ...bauherr, fertigstellung: '1799-12-31' })).toMatchObject({ fertigstellung: MELDUNG.datumBereich(2029) })
+    expect(fehler({ ...bauherr, fertigstellung: '2030-01-01', baubeginn: '' })).toEqual({
+      fertigstellung: MELDUNG.datumBereich(2029),
+    })
+    expect(fehler({ ...bauherr, fertigstellung: '2029-12-31' })).toEqual({})
+    expect(fehler({ ...bauherr, fertigstellung: '2025-02-30' })).toEqual({ fertigstellung: MELDUNG.datum })
+  })
+
+  it('AC-3: application not after the completion, or with a purchase not after the handover', () => {
+    expect(fehler({ ...bauherr, bauantrag: '2025-01-02', baubeginn: '' })).toEqual({
+      bauantrag: MELDUNG.bauantragNachBeginn(true),
+    })
+    const kauf = formular({ sonderAfa: true, uebergang: '2024-03-01', bauantrag: '2024-03-02' })
+    expect(fehler(kauf)).toEqual({ bauantrag: MELDUNG.bauantragNachBeginn(false) })
+    expect(fehler({ ...kauf, bauantrag: '2024-03-01' })).toEqual({})
+  })
+
+  it('AC-3: construction start not before the application and not after the completion', () => {
+    expect(fehler({ ...bauherr, baubeginn: '2023-05-31' })).toEqual({ baubeginn: MELDUNG.baubeginnVorBauantrag })
+    expect(fehler({ ...bauherr, baubeginn: '2025-01-02' })).toEqual({ baubeginn: MELDUNG.baubeginnNachFertigstellung })
+  })
+
+  it('AC-3: switch year after the first plan year, with § 7b not before the fifth', () => {
+    const ohne7b = { ...bauherr, sonderAfa: false }
+    expect(fehler({ ...ohne7b, wechseljahr: '2025' })).toEqual({ wechseljahr: MELDUNG.wechseljahrZuFrueh(2026) })
+    expect(fehler({ ...ohne7b, wechseljahr: '2026' })).toEqual({})
+    expect(fehler({ ...bauherr, wechseljahr: '2028' })).toEqual({ wechseljahr: MELDUNG.wechseljahrNach7b(2029) })
+    expect(fehler({ ...bauherr, wechseljahr: '2029' })).toEqual({})
+    expect(fehler({ ...bauherr, wechseljahr: '20x0' })).toEqual({ wechseljahr: MELDUNG.wechseljahrFormat })
+  })
+
+  it('AC-1: a hidden field never blocks saving', () => {
+    // linear + Kauf: switch year, construction start and completion do not apply
+    const versteckt = { ...bauherr, erwerbsart: 'kauf' as const, afaModell: 'linear_2' as const, sonderAfa: false }
+    expect(fehler({ ...versteckt, wechseljahr: 'abc', baubeginn: 'x', fertigstellung: '1700-01-01', bauantrag: 'y' })).toEqual({})
+  })
+
+  it('AC-4: empties the fields that no longer apply on save', () => {
+    expect(schema.parse({ ...bauherr, erwerbsart: 'kauf' })).toMatchObject({
+      erwerbsart: 'kauf',
+      fertigstellung: null,
+      baubeginn: null,
+      bauantrag: '2023-06-01',
+      wechseljahr: 2040,
+      bmgKostenabrechnungCent: 100_000_000,
+    })
+    expect(schema.parse({ ...bauherr, afaModell: 'linear_3' })).toMatchObject({ wechseljahr: null, baubeginn: null })
+    expect(schema.parse({ ...bauherr, sonderAfa: false })).toMatchObject({ bauantrag: null, baubeginn: '2023-11-02' })
+  })
+
+  it('round trip stored → form → stored with all six inputs', () => {
+    const eingabe = schema.parse(bauherr)
+    expect(alsFormular(eingabe)).toMatchObject({ bmgKostenabrechnung: '1.000.000,00', wechseljahr: '2040' })
+    expect(schema.parse(alsFormular(eingabe))).toEqual(eingabe)
+  })
+})
