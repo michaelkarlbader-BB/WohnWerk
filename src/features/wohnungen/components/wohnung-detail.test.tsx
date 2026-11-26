@@ -3,7 +3,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { RahmenKontext, useRahmenZustand } from '@/components/rahmen/rahmen-kontext'
 import { Statusleiste } from '@/components/rahmen/statusleiste'
 import { Werkzeugleiste } from '@/components/rahmen/werkzeugleiste'
+import { HINWEIS_TEXT } from '../abschreibung.rules'
 import type { Wohnung } from '../wohnung.rules'
+import { wohnungSchema } from '../wohnung.schema'
 
 // Radix radio, checkbox and tabs measure themselves; jsdom has no ResizeObserver.
 globalThis.ResizeObserver ??= class {
@@ -27,6 +29,7 @@ vi.mock('next/navigation', () => ({
 vi.mock('../wohnung.actions', () => ({ wohnungSpeichern: h.speichern, wohnungLoeschen: h.loeschen }))
 
 import { WohnungDetail } from './wohnung-detail'
+import { WohnungenListe } from './wohnungen-liste'
 
 const ID = '11111111-1111-4111-8111-111111111111'
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
@@ -367,5 +370,90 @@ describe('WohnungDetail', () => {
     expect(knopf('Neu')).toBeEnabled()
     expect(knopf('Löschen')).toBeDisabled()
     expect(knopf('Aktualisieren')).toBeDisabled()
+  })
+})
+
+describe('WohnungDetail with the depreciation plan (PROJ-4)', () => {
+  it('marks the tab "Abschreibungsplan" with "!" and jumps there on a field error (AC-3)', async () => {
+    aufbauen(wohnung({ afaModell: 'degressiv_5a' }))
+    tabOeffnen('Abschreibungsplan')
+    fireEvent.change(feld('Wechsel zu linear ab Jahr'), { target: { value: '2020' } }) // AfA starts 2020
+    tabOeffnen('Allgemein')
+    await speichern()
+    expect(h.speichern).not.toHaveBeenCalled()
+    expect(tab(/^Abschreibungsplan/)).toHaveAttribute('aria-selected', 'true')
+    expect(tab(/^Abschreibungsplan/)).toHaveTextContent('(enthält Fehler)')
+    expect(screen.getByText('Der Wechsel ist frühestens ab 2021 möglich (nach dem ersten Planjahr).')).toBeInTheDocument()
+  })
+
+  it('saves the new inputs together with the apartment (AC-2)', async () => {
+    aufbauen()
+    tabOeffnen('Abschreibungsplan')
+    fireEvent.click(screen.getByRole('radio', { name: 'Herstellung als Bauherr' }))
+    fireEvent.change(feld('Fertigstellungsdatum'), { target: { value: '2021-05-01' } })
+    fireEvent.change(feld('Bemessungsgrundlage Gebäude laut Kostenabrechnung/Steuerberater'), { target: { value: '180.000' } })
+    expect(screen.getByTestId('sonde')).toHaveTextContent('ungespeichert')
+    await speichern()
+    expect(h.speichern).toHaveBeenCalledTimes(1)
+    expect(h.speichern.mock.calls[0][0].werte).toMatchObject({
+      erwerbsart: 'herstellung',
+      fertigstellung: '2021-05-01',
+      bmgKostenabrechnung: '180.000',
+    })
+    expect(status()).toHaveTextContent('Wohnung gespeichert.')
+    expect(screen.getByTestId('sonde')).not.toHaveTextContent('ungespeichert')
+  })
+
+  it('empties the switch year on save when the model goes back to linear (AC-4)', async () => {
+    aufbauen(wohnung({ afaModell: 'degressiv_5a', wechseljahr: 2035 }))
+    tabOeffnen('Kauf & AfA')
+    fireEvent.click(screen.getByRole('radio', { name: 'linear 2 %' }))
+    await speichern()
+    const { werte } = h.speichern.mock.calls[0][0]
+    // the form keeps the value while switching; the server-side schema stores "no value"
+    expect(werte.wechseljahr).toBe('2035')
+    expect(wohnungSchema(2026).parse(werte)).toMatchObject({ afaModell: 'linear_2', wechseljahr: null })
+  })
+
+  it('writes no amounts or dates into the log when saving fails (AC-27)', async () => {
+    const protokoll = [vi.spyOn(console, 'error'), vi.spyOn(console, 'warn'), vi.spyOn(console, 'log')]
+    for (const spion of protokoll) spion.mockImplementation(() => {})
+    h.speichern.mockRejectedValue(new Error('offline'))
+    aufbauen(wohnung({ bmgKostenabrechnungCent: 12_345_678, erwerbsart: 'herstellung', fertigstellung: '2021-05-01' }))
+    fireEvent.change(feld(/^Lage\/Etage/), { target: { value: '1. OG' } })
+    await speichern()
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('Speichern hat nicht geklappt.')
+    const alles = JSON.stringify(protokoll.flatMap((spion) => spion.mock.calls))
+    for (const wert of ['123.456,78', '12345678', '2021-05-01', '189.500']) expect(alles).not.toContain(wert)
+    for (const spion of protokoll) spion.mockRestore()
+  })
+
+  it('keeps plausibility notes out of the apartment list (AC-26)', () => {
+    render(
+      <RahmenKontext abmelden={async () => {}}>
+        <WohnungenListe
+          stichtag="2026-11-22"
+          wohnungen={[
+            {
+              id: ID,
+              bezeichnung: 'WE 03',
+              strasse: 'Musterstraße 5',
+              plz: '12345',
+              ort: 'Musterstadt',
+              wohnflaecheHundertstel: 6250,
+              verkaufsdatum: null,
+              kaufpreisCent: 18950000,
+              grundanteilArt: 'prozent',
+              uebergang: '2020-01-01',
+              afaModell: 'linear_3', // would get "linear 3 % before 2023" on the plan tab
+              vorauszahlungen: [],
+            },
+          ]}
+        />
+      </RahmenKontext>
+    )
+    const tabelle = screen.getByRole('table', { name: 'Wohnungen' })
+    for (const text of Object.values(HINWEIS_TEXT)) expect(tabelle).not.toHaveTextContent(text)
+    expect(within(tabelle).getAllByRole('row')[1]).not.toHaveTextContent('Angaben unvollständig')
   })
 })

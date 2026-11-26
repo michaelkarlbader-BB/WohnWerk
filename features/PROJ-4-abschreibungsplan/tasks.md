@@ -39,7 +39,7 @@ Pfade ohne Präfix liegen unter `src/features/wohnungen/`.
 
 ## Ebene 5 — Zusammenspiel
 
-- [ ] T10  Detail-Test: Feldfehler auf „Abschreibungsplan“ markieren die Registerkarte mit „!“ und springen dorthin; Speichern übergibt die neuen Felder; Umschalten des AfA-Modells auf linear leert beim Speichern das Wechseljahr; Wohnungsliste zeigt keine Plausibilitätshinweise; Fehlerprotokoll beim Speichern enthält keine Beträge  · files: src/features/wohnungen/components/wohnung-detail.test.tsx  · → AC-2, AC-3, AC-4, AC-26, AC-27
+- [x] T10  Detail-Test: Feldfehler auf „Abschreibungsplan“ markieren die Registerkarte mit „!“ und springen dorthin; Speichern übergibt die neuen Felder; Umschalten des AfA-Modells auf linear leert beim Speichern das Wechseljahr; Wohnungsliste zeigt keine Plausibilitätshinweise; Fehlerprotokoll beim Speichern enthält keine Beträge  · files: src/features/wohnungen/components/wohnung-detail.test.tsx  · → AC-2, AC-3, AC-4, AC-26, AC-27
 
 ## Parallelisierung
 

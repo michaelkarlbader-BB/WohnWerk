@@ -197,3 +197,18 @@ Tragend ist die **Auslegung der Rechenregeln**. Sie bestimmt die Zahlen in der S
 ## Offene Fragen
 
 - keine technischen; fachlich siehe Spec (Zählweise anteiliges erstes Jahr)
+
+## Umsetzungsnotizen (`/build`, 2026-11-26)
+
+Abweichungen und Ergänzungen gegenüber dem Entwurf, damit `/qa` sie kennt:
+
+- **Zweite Migration `20261126130000_abschreibung_pruefregeln.sql`:** Die Prüfregeln „Baubeginn nur bei degressiv + Herstellung“ und „Wechseljahr nur bei degressiv“ ließen Werte durch, wenn kein AfA-Modell gesetzt war (Vergleich mit NULL ergibt NULL, eine Prüfregel mit NULL gilt als erfüllt). Korrigiert mit `is not distinct from`. Beide Migrationen sind im Dev-Projekt eingespielt.
+- **Regel 4 ergänzt:** Rundet der Betrag eines vollen Jahres (12 Monate, kein Verkaufsjahr) auf 0 Cent, wird der Restwert in diesem Jahr ganz abgeschrieben. Sonst endet ein Plan mit sehr kleiner Bemessungsgrundlage nie (EC-6).
+- **Regel 7 präzisiert:** Bei festen gleichen Jahresbeträgen (nach Wechsel bzw. linear nach § 7b) nimmt das letzte Jahr der Restnutzungsdauer (Planjahr = Nutzungsdauer) den ganzen Rest. So entsteht kein zusätzliches Jahr mit wenigen Cent Rundungsrest.
+- **Zusätzlicher Hinweis-Code `sonder_nach_2026`:** Bauantrag 1.9.2018–31.12.2021 und AfA-Beginn nach 2026 → keine Sonder-AfA (§ 52 Abs. 15a EStG), mit Hinweis wie die übrigen AC-16-Gründe.
+- **Degressiv ohne Wechseljahr** läuft laut Entwurf bis zur Grenze von 120 Planjahren. Die Tabelle hat dann 120 Zeilen, der Vorschlag „Wechsel zu linear lohnt ab …“ steht darüber und ist in der Tabelle markiert.
+- **Ausgeblendete Felder werden nicht geprüft:** Sie werden beim Speichern ohnehin geleert (AC-4). Ein Wert in einem ausgeblendeten Feld blockiert das Speichern also nie.
+- **Bauantrag und Baubeginn** haben dieselbe Jahresgrenze wie das Fertigstellungsdatum (1800 bis aktuelles Jahr + 3), damit die Datenbank-Grenze 1800–2200 nie als „ungueltig“ ankommt.
+- **`bemessungAusFormular`** ist unverändert von `register-kauf-afa.tsx` nach `wohnung.schema.ts` umgezogen (Architekturregel `pure-rules`: `.schema`-Module dürfen keine Komponenten importieren). `gueltigesDatum` wird dort exportiert.
+- **Plan-Tabelle** nutzt das Retro-Tabellenmuster der Hausgeld-Historie (einfache Tabelle mit erhabenen Spaltenköpfen) statt der shadcn-`table`-Hülle. Gleiches Aussehen, keine Überschreibungen nötig.
+- **Abnahmezahlen** (BMF-Schreiben 21.05.2025, Beispiel 7; EStH 2025 Anhang 1 IV): Teil 1 HK 807.500 €, 323 m², § 7b-BMG 646.000 €, linear 2 %, ab Jahr 5 613.700 ÷ 46. Teil 2 Fertigstellung 2026, linear 3 %, Sonder-AfA nur 2026, ab Jahr 5 678.300 ÷ 29. Teil 3 1.000.000 €, 250 m², Fertigstellung 1.1.2025, degressiv: 42.869 € in Jahr 4, 30.725 € in Jahr 5. Das BMF rundet auf volle Euro, die Tests erlauben 1 € je Jahr.
