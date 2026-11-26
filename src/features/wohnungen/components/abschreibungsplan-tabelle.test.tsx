@@ -88,6 +88,13 @@ describe('AbschreibungsplanTabelle', () => {
     expect(tabellenZeile(2033)).not.toHaveTextContent('ab hier linear')
   })
 
+  it('AC-13: marks the year from which the switch to linear pays off (degressive without switch year)', () => {
+    render(<AbschreibungsplanTabelle plan={plan({ afaModell: 'degressiv_5a', baujahr: 2020 })} />)
+    // completed 2020 → useful life 50 → plan year 32 = 2051
+    expect(tabellenZeile(2051)).toHaveTextContent('Wechsel zu linear lohnt ab hier')
+    expect(tabellenZeile(2050)).not.toHaveTextContent('Wechsel zu linear lohnt')
+  })
+
   it('AC-18: adds "mein Anteil" with its Anlage V value only with co-ownership', () => {
     const { unmount } = render(<AbschreibungsplanTabelle plan={plan()} />)
     expect(within(tabelle()).queryByRole('columnheader', { name: /mein Anteil/ })).toBeNull()

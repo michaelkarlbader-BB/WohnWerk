@@ -4,7 +4,6 @@ import type { ReactNode } from 'react'
 import { FormProvider, useForm } from 'react-hook-form'
 import { describe, expect, it, vi } from 'vitest'
 import { MELDUNG, leeresFormular, wohnungSchema, type WohnungFormular } from '../wohnung.schema'
-import { RegisterAbschreibungsplan } from './register-abschreibungsplan'
 import { RegisterAllgemein } from './register-allgemein'
 import { RegisterWeg } from './register-weg'
 
@@ -128,12 +127,5 @@ describe('RegisterWeg', () => {
     fireEvent.change(feld('Telefon'), { target: { value: ' ' } })
     await speichern()
     expect(gespeichert.mock.calls[0][0]).toMatchObject({ ansprechpartner: null, telefon: null })
-  })
-})
-
-describe('RegisterAbschreibungsplan', () => {
-  it('says that the plan follows with the next release (AC-15)', () => {
-    render(<RegisterAbschreibungsplan />)
-    expect(screen.getByText('Der Abschreibungsplan folgt mit dem nächsten Ausbau.')).toBeInTheDocument()
   })
 })

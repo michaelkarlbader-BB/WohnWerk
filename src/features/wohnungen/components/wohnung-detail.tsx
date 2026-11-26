@@ -54,7 +54,11 @@ const REGISTER: readonly { wert: Register; titel: string; felder: readonly strin
   },
   { wert: 'eigentum', titel: 'Eigentum', felder: ['eigentumsform', 'eigenerAnteil', 'miteigentuemer'] },
   { wert: 'hausgeld', titel: 'Hausgeld', felder: ['vorauszahlungen', 'abrechnungen'] },
-  { wert: 'afa-plan', titel: 'Abschreibungsplan', felder: [] },
+  {
+    wert: 'afa-plan',
+    titel: 'Abschreibungsplan',
+    felder: ['erwerbsart', 'fertigstellung', 'bmgKostenabrechnung', 'bauantrag', 'baubeginn', 'wechseljahr'],
+  },
 ]
 
 function registerMitFehlern(fehler: FieldErrors<WohnungFormular>): Register[] {
@@ -329,7 +333,7 @@ export function WohnungDetail({ wohnung, stichtag }: WohnungDetailProps) {
             <RegisterHausgeld stichtag={stichtag} aktuellesJahr={aktuellesJahr} />
           </TabsContent>
           <TabsContent value="afa-plan">
-            <RegisterAbschreibungsplan />
+            <RegisterAbschreibungsplan stichtag={stichtag} />
           </TabsContent>
         </Tabs>
       </form>

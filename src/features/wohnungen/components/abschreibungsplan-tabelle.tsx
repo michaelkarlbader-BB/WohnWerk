@@ -16,10 +16,13 @@ function zeilenStil(z: PlanZeile) {
   )
 }
 
-function Kennzeichen({ zeile }: { zeile: PlanZeile }) {
+function Kennzeichen({ zeile, vorschlag }: { zeile: PlanZeile; vorschlag: number | null }) {
   return (
     <>
       {zeile.linearAb && <span className="ml-2 whitespace-nowrap text-xs font-normal">ab hier linear</span>}
+      {zeile.jahr === vorschlag && (
+        <span className="ml-2 whitespace-nowrap text-xs font-normal">Wechsel zu linear lohnt ab hier</span>
+      )}
       {zeile.geplant && <span className="ml-2 text-xs font-normal">geplant</span>}
     </>
   )
@@ -67,7 +70,7 @@ function PlanListe({ plan, aktuellRef }: { plan: Plan; aktuellRef: (el: HTMLElem
             >
               <span className="font-bold">
                 {z.jahr}
-                <Kennzeichen zeile={z} />
+                <Kennzeichen zeile={z} vorschlag={plan.vorschlagWechseljahr} />
               </span>
               <span className="zahl grid grid-cols-3 gap-1 text-right">
                 <span aria-label="Summe">{euroText(z.summeCent)}</span>
@@ -131,7 +134,7 @@ export function AbschreibungsplanTabelle({ plan }: { plan: Plan }) {
               >
                 <th scope="row" className="whitespace-nowrap border border-border px-2 py-0.5 text-left">
                   {z.jahr}
-                  <Kennzeichen zeile={z} />
+                  <Kennzeichen zeile={z} vorschlag={plan.vorschlagWechseljahr} />
                 </th>
                 {werte.map((w) => (
                   <td key={w.titel} className="zahl text-right whitespace-nowrap">
