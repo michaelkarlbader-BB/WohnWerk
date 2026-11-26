@@ -21,7 +21,7 @@ Owner: **PROJ-2 App-Rahmen & Navigation** – Änderungen am Rahmen laufen über
 | Extras → Export & Import | `/export-import` | Sichern, Wiederherstellen, „Alle meine Daten löschen“ | angemeldete Nutzer | PROJ-10 |
 | Extras → Konto | `/konto` | Passwort, Abmelden, Konto löschen | angemeldete Nutzer | PROJ-1 |
 
-Details liegen unter `/<bereich>/<id>` (nur Datensatz-ID in der Adresse, nie Namen oder andere personenbezogene Daten). Der Browser-Tab-Titel ist immer nur „WohnWerk – <Bereich>“ aus dem Verzeichnis – Detailnamen (z. B. Mieter, Anschrift) erscheinen nur in der Titelleiste im Fenster (PROJ-2 AC-36). Ob ein Bereich schon gebaut ist (sonst ausgegraut), steht im Verzeichnis `src/components/rahmen/navigation.rules.ts`; jedes Feature schaltet seinen Eintrag beim eigenen `/build` frei. Ab PROJ-3 zeigt `/wohnungen` die Wohnungsliste.
+Details liegen unter `/<bereich>/<id>` (nur Datensatz-ID in der Adresse, nie Namen oder andere personenbezogene Daten). Der Browser-Tab-Titel ist immer nur „WohnWerk – <Bereich>“ aus dem Verzeichnis – Detailnamen (z. B. Mieter, Anschrift) erscheinen nur in der Titelleiste im Fenster (PROJ-2 AC-36). Ob ein Bereich schon gebaut ist (sonst ausgegraut), steht im Verzeichnis `src/components/rahmen/navigation.rules.ts`; jedes Feature schaltet seinen Eintrag beim eigenen `/build` frei. Ab PROJ-3 zeigt `/wohnungen` die Wohnungsliste, ab PROJ-5 `/mieter` die Mieterliste.
 
 PROJ-11 (Wachhalter) hat keine Oberfläche. Spätere Dashboards (PROJ-14) erhalten eine neue Startseite „Übersicht“.
 
@@ -56,7 +56,7 @@ Ein Programmfenster auf der Arbeitsfläche (Desktop):
 ## Seitenmuster
 
 - **Liste:** Tabelle aller Einträge; Werkzeugleiste mit Neu / Bearbeiten / Löschen; Doppelklick bzw. Tippen öffnet das Detail. Am Handy wird die Tabelle zur Kartenliste.
-- **Detail:** Kopfzeile mit Name (z. B. „WE 03 – Musterstraße 5“) und Aktionen Speichern / Abbrechen; darunter **Registerkarten** (Wohnung: Allgemein · WEG · Kauf & AfA · Eigentum · Hausgeld · Abschreibungsplan; Verträge und Darlehen kommen mit PROJ-6/PROJ-9). Anlegen nutzt dasselbe Detail unter `/<bereich>/neu`. Einträge eines Datensatzes (z. B. Hausgeld) werden im Detail per kleinem Dialog erfasst und mit dem Datensatz gemeinsam gespeichert.
+- **Detail:** Kopfzeile mit Name (z. B. „WE 03 – Musterstraße 5“) und Aktionen Speichern / Abbrechen; darunter **Registerkarten** (Wohnung: Allgemein · WEG · Kauf & AfA · Eigentum · Hausgeld · Abschreibungsplan; Verträge und Darlehen kommen mit PROJ-6/PROJ-9). Bereiche mit wenigen Feldern (Mieter) zeigen ein Formular ohne Registerkarten. Anlegen nutzt dasselbe Detail unter `/<bereich>/neu`. Einträge eines Datensatzes (z. B. Hausgeld) werden im Detail per kleinem Dialog erfasst und mit dem Datensatz gemeinsam gespeichert.
 - **Laden:** Segment-Fortschrittsbalken in der Statusleiste plus „Bitte warten…“ – das Feature meldet Laden über die Rahmen-Schnittstelle, auch das Ende bei Fehlern.
 - **Leer:** grauer Hinweistext im Inhalt mit Button „Neu…“.
 - **Fehler:** Meldungsfenster im Dialogstil; Feldfehler unter dem Feld. Unerwartete Fehler fängt der Rahmen ab: Inhalt zeigt „Hier ist etwas schiefgelaufen.“ mit „Erneut versuchen“ / „Zu den Wohnungen“, Leisten bleiben bedienbar.
@@ -86,6 +86,7 @@ Der Rahmen ist geteilter Code unter `src/components/rahmen/` (gehört PROJ-2; li
 | Darstellung | `src/components/rahmen/darstellung-anbieter.tsx` | Hell / Dunkel / Wie System (next-themes) für die ganze App |
 | Fenster | `src/components/retro/window.tsx` | Titelleiste, Inhalt, optionale Statuszeile im Design-System-Stil – angelegt in PROJ-1, von PROJ-2 erweitert (Titelleisten-Knöpfe, Variante „eingebettet“ ohne eigene Titelleiste für Inhalte im Rahmen) |
 | Sitzungswächter | `src/features/konto/components/` (Sitzungswächter) | Inaktivität (30 Min.) und Abmeldung in anderen Tabs – auf jeder angemeldeten Seite, angelegt in PROJ-1; ruft vor automatischer Abmeldung „ohne Rückfrage verlassen“ |
+| Formular-Bausteine | `src/components/formular/` (rueckfrage, feld-zeile) | Meldungsfenster/Rückfrage im Retro-Stil und Feldzeile (Beschriftung + Feld + Feldfehler) für alle Bereichs-Features – angelegt in PROJ-3, mit PROJ-5 aus `src/features/wohnungen/` hierher verschoben; gehört keinem Feature, darf kein Feature importieren |
 | Anfrage-Grenze | `src/proxy.ts` | Umleitung nicht angemeldeter Besucher auf `/anmelden?weiter=…` – PROJ-1 |
 
 **Routengruppen:** `(abgemeldet)` – Anmelden, Registrieren, Passwort vergessen/neu (PROJ-1); `(angemeldet)` – Layout mit Rahmen, `loading.tsx`, `error.tsx`, `not-found.tsx`, Auffang-Route `[...pfad]` (PROJ-2), darunter je Bereich eine Route; ohne Anmeldung erreichbar außerdem `/auth/bestaetigen`, `/datenschutz`, `/impressum`.

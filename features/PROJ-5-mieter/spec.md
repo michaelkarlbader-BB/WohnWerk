@@ -70,7 +70,7 @@
 - [ ] **AC-26** — Angenommen beim Speichern oder Laden eines Mieters tritt ein Fehler auf, wenn er protokolliert wird, dann enthält das Protokoll nur Bereich, Datensatz-ID und Fehlerart, keine Eingabewerte (Namen, Telefon, E-Mail, Anschrift, Notiz) (Art. 5 Abs. 1 lit. c DSGVO).
 
 ## Edge Cases
-- **EC-1** — Angenommen der Mieter wurde auf einem anderen Gerät gelöscht, wenn der Nutzer ihn im offenen Detail speichert oder aktualisiert, dann sieht er „Diese Seite gibt es nicht.“ mit „Zu den Mietern“; es entsteht kein neuer Mieter.
+- **EC-1** — Angenommen der Mieter wurde auf einem anderen Gerät gelöscht, wenn der Nutzer ihn im offenen Detail speichert oder aktualisiert, dann sieht er „Diese Seite gibt es nicht.“ mit „Zu den Wohnungen“ (Rahmen-Standard); es entsteht kein neuer Mieter.
 - **EC-2** — Angenommen der Nutzer klickt beim Anlegen mehrfach schnell auf „Speichern“ oder die Anfrage wird wiederholt, wenn die Speicherung verarbeitet wird, dann entsteht genau ein Mieter (auch nach bestätigter Dubletten-Rückfrage).
 - **EC-3** — Angenommen die Verbindung bricht beim Speichern ab, wenn die Anfrage fehlschlägt, dann bleiben die Eingaben im Formular stehen, der Zustand bleibt „ungespeichert“ und ein Meldungsfenster bittet, es erneut zu versuchen; die Statusleiste zeigt den Verbindungshinweis.
 - **EC-4** — Angenommen ein Mieter hat keinen Vornamen bzw. keine Telefonnummer oder E-Mail, wenn Liste und Detail angezeigt werden, dann steht in der Liste nur der Nachname bzw. in der leeren Spalte „–“; die Sortierung nach Telefon bzw. E-Mail stellt leere Werte ans Ende.
@@ -99,4 +99,5 @@
 | Detail als ein Formular ohne Registerkarten | Wenige Felder; Registerkarte „Verträge“ kommt erst mit PROJ-6 | 2026-11-26 |
 | Konflikt beim gleichzeitigen Bearbeiten wird erkannt statt „letzter gewinnt“ | Gleiches Verhalten wie bei Wohnungen, kein stilles Überschreiben zwischen Handy und Rechner | 2026-11-26 |
 | Der Vermieter, der WohnWerk nutzt, ist für seine Mieterdaten verantwortlich; sie bleiben erhalten, bis er sie oder sein Konto löscht – kein automatisches Löschen, keine Erinnerung | Der Vermieter kennt seine Nachweis- und Abwicklungsfristen selbst; WohnWerk stellt Löschen und Leeren einzelner Felder bereit (AC-17, AC-22, AC-23) | 2026-11-26 |
+| „Nicht gefunden“ führt wie überall im Rahmen „Zu den Wohnungen“ (EC-1), nicht „Zu den Mietern“ | Einheitliches Rahmenverhalten (PROJ-2), kein Eingriff in den Rahmen; entschieden bei `/architecture` | 2026-11-26 |
 | Vercel Hobby ohne AVV bleibt auch mit Mieterdaten (Ausnahme vom 2026-11-15 bestätigt) | Eigenbetrieb; Wechsel auf Vercel Pro vor dem Angebot an Dritte (`docs/pflichtschritte.md` Stufe 4) | 2026-11-26 |

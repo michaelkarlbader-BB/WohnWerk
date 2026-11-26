@@ -17,7 +17,7 @@
 | Miteigentümer | Eine Person mit Eigentumsanteil an einer Wohnung (Name, %) – nur zur Information | über die Wohnung |
 | Hausgeld-Vorauszahlung | Monatliches Hausgeld einer Wohnung ab einem Datum (laut Wirtschaftsplan) | über die Wohnung |
 | Jahresabrechnung | Ergebnis der WEG-Abrechnung je Wirtschaftsjahr (Nach-/Rückzahlung, Zahlungsdatum, optional Rücklagenzuführung und umlagefähige Kosten) | über die Wohnung |
-| Mieter | Eine Person mit Kontaktdaten | der Nutzer |
+| Mieter | Eine Person (Anrede, Vor- und Nachname, Telefon, E-Mail, optionale weitere Anschrift z. B. nach dem Auszug, Notiz) – kein Geburtsdatum, keine Bankverbindung; gleiche Namen erlaubt | der Nutzer |
 | Mietvertrag | Ein Vertrag über eine Wohnung mit Laufzeit, Vertragsart (Standard/Staffel/Index) und Kaution | über die Wohnung |
 | Vertragspartei | Verknüpft einen Mieter mit einem Mietvertrag | über den Vertrag |
 | Mietbestandteil | Ein Betrag eines Vertrags (Kaltmiete, BK-, HK-Vorauszahlung, Zuschlag) gültig ab einem Datum | über den Vertrag |
