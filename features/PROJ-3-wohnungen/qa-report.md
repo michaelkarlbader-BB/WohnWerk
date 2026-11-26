@@ -185,7 +185,22 @@ Kontrollen: SEC-01, -02, -03, -05, -06, -08. SEC-04 entfällt (PROJ-3 prüft kei
 
 ## E2E Tests
 
-- Status: **nicht ausgeführt.** Die Playwright-Suite braucht die Anmeldung im normalen Chrome (CAPTCHA). Laut Code-Analyse der Regressions-Lane wird durch diesen Diff **kein Test rot**; die vorhergesagten roten Tests aus BUG-3, -4 und -5 sind nachgezogen. Für die kritischen Abläufe `/e2e-tests` ausführen.
+Geschrieben und ausgeführt mit `/e2e-tests` am 2026-11-26, Playwright 1.58, gegen `http://localhost:3000` (Dev-Projekt).
+
+**Anmeldung:** `tests/anmelden.setup.ts` meldet das QA-Konto jetzt selbst über das echte Formular an. Das geschieht nur, wenn die App den Turnstile-*Test*schlüssel `1x000…AA` nutzt, also im Dev-Projekt; Production behält echte Schlüssel. Zugangsdaten werden zur Laufzeit aus `.env.local` gelesen und nie ausgegeben. Der Chrome-Umweg (`E2E_CDP`) bleibt als Rückfall. Vom Nutzer entschieden am 2026-11-26.
+
+| Ablauf | AC-IDs | Datei | Ergebnis |
+|---|---|---|---|
+| 1 · Wohnung anlegen: Pflichtfeld-Fehler, speichern, Detail öffnet sich, steht in der Liste; keine Datensatzdaten in Adresse und Tab | AC-2, AC-7, AC-8, AC-10, AC-35 | `tests/PROJ-3-wohnungen-anlegen.spec.ts` | [x] bestanden |
+| 2 · Bearbeiten über Allgemein, Eigentum (Miteigentum 50/50) und Hausgeld (3 Vorauszahlungen, eine geplant), einmal speichern, neu laden, alles da; Liste zeigt das aktuelle Hausgeld | AC-11, AC-16, AC-24, AC-25 | `tests/PROJ-3-wohnungen-bearbeiten.spec.ts` | [x] bestanden |
+| 3 · Verkaufen und Löschen: verkauft ausgeblendet, „Verkaufte anzeigen“ zeigt „verkauft“, Rückfrage mit Abbrechen und Löschen, danach „Diese Seite gibt es nicht.“ | AC-3, AC-28, AC-29 | `tests/PROJ-3-wohnungen-verkauf-loeschen.spec.ts` | [x] bestanden |
+| 4 · Gleichzeitig in zwei Tabs bearbeiten: Konfliktmeldung, „Neu laden“ zeigt den Stand von Tab 1, die DB behält ihn | AC-30 | `tests/PROJ-3-wohnungen-konflikt.spec.ts` | [x] bestanden |
+| 5 · Unbekannte bzw. ungültige Wohnungsadresse: „Diese Seite gibt es nicht.“, Titel „Seite nicht gefunden“, kein Formular | AC-32, AC-35 | `tests/PROJ-3-wohnungen-nicht-gefunden.spec.ts` | [x] bestanden |
+
+- [x] **Gegenprobe (rot):** In jeder der 5 Dateien wurde eine Erwartung verfälscht (Kopfzeile, Hausgeld 310 €, verkaufte Wohnung sichtbar, Notiz aus Tab 2, falscher Titel). Ergebnis: **5 von 5 scheitern genau an diesem Schritt**, mit dem echten Wert als „Received“, nicht an einer Zeitüberschreitung. Danach wurden die Originale wiederhergestellt.
+- [x] **Gesamte Suite:** `npm run test:e2e -- --reporter=line` → **106 bestanden, 0 fehlgeschlagen, Exit 0, 2,3 min** (`scratchpad/e2e-run.txt`). Enthalten sind die bestehenden Rahmen-Tests von PROJ-2 in Chrome, Firefox, WebKit und „Mobile Safari“ (iPhone 13) sowie der Abmelde-Test zuletzt. Damit sind die Vorhersagen der Regressions-Lane bestätigt: BUG-3, BUG-4 und BUG-5 sind auch im Browser grün. Dazu gehört die 44-px-Prüfung `rahmen-handy.spec.ts` auf `/wohnungen`.
+- [x] **Aufgeräumt:** Jeder Test legt eine eigene Wohnung `E2E-P3-…` an und löscht sie wieder (`afterEach`). Danach ergab `GET /wohnungen` → 0 Vorkommen von `E2E-P3-`.
+- [x] **Damit im Browser belegt** (vorher NOT VERIFIED): Anzeige „Diese Seite gibt es nicht.“ (AC-32, EC-1), Statusmeldungen „Wohnung gespeichert.“/„Wohnung gelöscht.“, Schalter „Verkaufte anzeigen“, Lösch-Rückfrage und Konfliktdialog. Alles nur in Chromium (Desktop), die PROJ-3-Abläufe laufen nicht in Firefox und WebKit.
 
 ## Not Verified In This Run
 
@@ -204,7 +219,8 @@ Kontrollen: SEC-01, -02, -03, -05, -06, -08. SEC-04 entfällt (PROJ-3 prüft kei
   - Rate Limiting: nicht umgesetzt, optional für das MVP.
   - Header, Logs und Fehlerseiten in Produktion bzw. auf Vercel: kein Deployment.
 - [!] **Migrations-Roundtrip** – kein lokaler Supabase-Stack.
-- [!] **Playwright-E2E-Suite** – braucht eine interaktive Anmeldung.
+- ~~Playwright-E2E-Suite~~ → nachgeholt mit `/e2e-tests` am 2026-11-26, siehe „E2E Tests“. Die Anzeige „Diese Seite gibt es nicht.“ ist seitdem in Chromium belegt.
+- [!] **PROJ-3-Abläufe in Firefox und Safari** – die neuen E2E-Tests laufen nur in Chromium (Desktop). Nur die Rahmen-Tests von PROJ-2 laufen in allen Browsern.
 
 ## Bugs Found
 
