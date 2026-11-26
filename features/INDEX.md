@@ -35,7 +35,7 @@
 | PROJ-8 | Darlehen & Tilgungsplan | Darlehen mit Ereignissen und Zinsmethode erfassen, Tilgungsplan und aktuelle Restschuld berechnen, mit Ankerpunkten laut Bank. | Roadmap | — | 2026-11-02 |
 | PROJ-9 | Darlehensverteilung | Darlehen einer oder mehreren Wohnungen zuordnen und Zins, Tilgung und Restschuld nach Fläche, Kaufpreis oder festen Prozenten aufteilen. | Roadmap | — | 2026-11-02 |
 | PROJ-10 | Datenexport & Import | Alle Daten als JSON und CSV exportieren, eine JSON-Sicherung in ein leeres Konto einspielen und „Alle meine Daten löschen“. | Roadmap | — | 2026-11-02 |
-| PROJ-11 | Wachhalter | Automatischer Job, der die Datenbank aktiv hält, damit sie im kostenlosen Tarif nicht pausiert. | Architected | [PROJ-11-wachhalter](PROJ-11-wachhalter/) | 2026-11-02 |
+| PROJ-11 | Wachhalter | Automatischer Job, der die Datenbank aktiv hält, damit sie im kostenlosen Tarif nicht pausiert. | Tasked | [PROJ-11-wachhalter](PROJ-11-wachhalter/) | 2026-11-02 |
 | PROJ-12 | Kontoauszug-Abruf | Bankumsätze automatisch abrufen. | Roadmap | — | 2026-11-02 |
 | PROJ-13 | Buchungszuordnung | Einnahmen und Ausgaben möglichst automatisch den Wohnungen zuordnen. | Roadmap | — | 2026-11-02 |
 | PROJ-14 | Cashflow-Dashboards | Gesamt- und Wohnungsdashboards zu Cashflow und Kostenentwicklung. | Roadmap | — | 2026-11-02 |
