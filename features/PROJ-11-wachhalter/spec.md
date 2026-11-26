@@ -73,8 +73,8 @@
 - Der Wachhalter muss von außerhalb der Datenbank kommen: Jobs in der Datenbank selbst laufen nur, solange das Projekt nicht pausiert ist.
 
 ## Open Questions
-- [ ] Warnt Supabase den Kontoinhaber schon **vor** dem Pausieren eines Free-Projekts (und wie viele Tage vorher), oder erst danach? Bestimmt, wie gut EC-3 abgefedert ist.
-- [ ] Wie lange lässt sich ein pausiertes Free-Projekt aktuell per Klick wiederherstellen (bisher 90 Tage)? Bestimmt, wie viel Zeit nach einem unbemerkten Ausfall bleibt.
+- [x] Warnt Supabase den Kontoinhaber schon **vor** dem Pausieren eines Free-Projekts (und wie viele Tage vorher), oder erst danach? → Ja: Warn-Mail etwa eine Woche vorher, Bestätigung nach dem Pausieren (Supabase-Doku „Project Pausing“, geprüft 2026-11-26 in `/architecture`).
+- [x] Wie lange lässt sich ein pausiertes Free-Projekt aktuell per Klick wiederherstellen (bisher 90 Tage)? → Bis zu 1 Jahr nach dem Pausieren (gleiche Quelle, 2026-11-26).
 
 ## Decision Log
 
