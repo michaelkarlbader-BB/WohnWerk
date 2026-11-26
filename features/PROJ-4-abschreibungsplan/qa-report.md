@@ -101,7 +101,7 @@
 
 #### AC-20: Aktuelles Jahr hervorgehoben und sichtbar, „geplant“
 - [x] Logik und jsdom: `aktuell`/`geplant` gegen das Stichtagsjahr vom Server, `scrollIntoView` – `abschreibungsplan-tabelle.tsx:11-27,107-109`, Test `:65`.
-- [!] Tatsächliches Scrollen und Hervorhebung im Browser – NOT VERIFIED: kein Browser.
+- [x] Tatsächliches Scrollen im Browser (Chromium) – nachgeholt durch `/e2e-tests`: `tests/PROJ-4-abschreibungsplan-kauf.spec.ts` (`aria-current` + `toBeInViewport` bei einer Zeile weit unten in der Tabelle). Firefox/Safari NOT VERIFIED.
 - [ ] BUG-2: Scrollen wiederholt sich, wenn die Tabelle beim Tippen aus- und wieder eingehängt wird.
 
 #### AC-21: Sofortige Neuberechnung mit ungespeicherten Eingaben
@@ -211,14 +211,19 @@ Kontrollen nach `docs/kit/guides/security.md`: SEC-01, -02, -03, -05, -06, -08; 
 
 ## E2E Tests
 
-- Status: **nicht gelaufen für PROJ-4** (für die wichtigsten Abläufe `/e2e-tests` ausführen). Die bestehende PROJ-2/PROJ-3-Suite lief als Regression grün (106 bestanden).
+_Geschrieben von `/e2e-tests PROJ-4` am 2026-11-26 – drei kritische Abläufe, vom Nutzer ausgewählt (die Handy-Ansicht bleibt bei den Komponententests). Läuft in Chromium mit dem angemeldeten QA-Konto; jeder Test legt seine eigene Wohnung an und löscht sie wieder._
+
+- [x] **Kauf: Plan live aus den Kaufdaten** (AC-6, AC-7, AC-9, AC-19, AC-20, AC-21) – `tests/PROJ-4-abschreibungsplan-kauf.spec.ts` – bestanden. Prüft Kopf und erstes Teiljahr, die Aufrundung für die Anlage V (4.000,01 € → 4.001 €), die Markierung des aktuellen Jahres, dass es **im sichtbaren Bereich** steht (`toBeInViewport`), „bisher abgeschrieben“ und die sofortige Neuberechnung nach einer ungespeicherten Änderung auf „Kauf & AfA“.
+- [x] **Bauherr mit Sonder-AfA § 7b** (AC-1, AC-2, AC-5, AC-14, AC-15, AC-22, AC-25) – `tests/PROJ-4-abschreibungsplan-bauherr.spec.ts` – bestanden. Prüft das Einblenden der Felder, den Fehlt-Hinweis, die volle Sonder-AfA im zeitanteiligen ersten Jahr, die Restwert-AfA ab Jahr 5 (205.500 € ÷ 29 = 7.086,21 €) und dass Eingaben und Plan nach dem Neuladen gleich sind.
+- [x] **Degressiv: Wechsel übernehmen** (AC-2, AC-11, AC-12, AC-13) – `tests/PROJ-4-abschreibungsplan-wechsel.spec.ts` – bestanden. Prüft den Vorschlag „lohnt ab 2038“, „Übernehmen“, „ab hier linear“, gleiche Beträge bis zum Restwert 0,00 € in 2056 und das gespeicherte Wechseljahr nach dem Neuladen.
+- [x] **Fehlerrunden:** Runde A (Anlage V gerundet statt aufgerundet, Sonder-AfA gezwölftelt, „Übernehmen“ trägt das Folgejahr ein) und Runde B (kein Scrollen, Fertigstellung und Wechseljahr nicht gespeichert). Jeder Test fiel genau am betroffenen Schritt (z. B. `toBeInViewport` → „viewport ratio 0“, Wechselfeld „2039“ statt „2038“), danach zurückgesetzt und grün.
+- [x] **Gesamte Suite:** `npm run test:e2e` → 107 bestanden, 1 fehlgeschlagen. Der Fehlschlag ist `tests/rahmen-handy.spec.ts:105` (PROJ-2, Mobile Safari) und hat mit PROJ-4 nichts zu tun: einzeln 3× grün (`--repeat-each=3`), wackelt unter Parallel-Last. Erfasst als TD-1 in `docs/tech-debt.md`.
 
 ## Not Verified In This Run
 
 - [!] Darstellung im Browser (Chrome / Firefox / Safari) der Registerkarte – keine Browser-Engine in den Lanes für Darstellung; nur `/e2e-tests`.
 - [!] Responsive Darstellung bei 375 / 768 / 1440 px, Umschalten Tabelle ↔ Liste an `md` (AC-23) – kein Viewport.
-- [!] Tatsächliches Scrollen zur Zeile des aktuellen Jahres (AC-20) – kein Browser.
-- [!] Ende-zu-Ende über die laufende App (anmelden, Registerkarte öffnen, Plan sehen, speichern) – der Plan entsteht nur im Browser; die Stufen sind einzeln belegt (Komponententests, Schema-Probe, Integrationstest gegen Dev).
+- Tatsächliches Scrollen zur Zeile des aktuellen Jahres (AC-20) und der Ablauf Ende-zu-Ende über die laufende App – **nachgeholt durch `/e2e-tests` (Chromium)**, siehe E2E Tests. Firefox und Safari bleiben offen.
 - [!] Abgleich mit echten Werten des Steuerberaters (Erfolgskriterium 3) – keine echten Werte vorhanden; nur gegen das BMF-Beispiel geprüft. Die Zählweise des anteiligen ersten Jahres ist in der Spec noch offen.
 - [!] Migrations-Roundtrip – kein lokaler Supabase-Stack.
 - [!] Rate Limiting – nicht implementiert (für das MVP optional).

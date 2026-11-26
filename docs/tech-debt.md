@@ -21,6 +21,7 @@ smell never becomes `Accepted`: it is a finding for `/security-check` or the own
 
 | ID | Status | Path | What | Why it matters | Severity | Owning features | Found (commit) | Resolved (commit) |
 |----|--------|------|------|----------------|----------|-----------------|----------------|-------------------|
+| TD-1 | Open | `tests/rahmen-handy.spec.ts:105` | E2E-Test „a long title is cut with …“ (Mobile Safari) wackelt: Er überschreibt den Titel per `textContent` direkt nach `goto`; rendert React unter Parallel-Last danach neu, ist das Element ersetzt und `boundingBox()` liefert `null`. Einmal rot im vollen Lauf am 2026-11-26, einzeln 3× grün | Ein wackelnder Test macht die E2E-Suite unzuverlässig und verdeckt echte Regressionen | Low | PROJ-2 | ef3d076 | |
 
 ## Archive (Resolved)
 _Moved here by `/cleanup`, one line each: ID, path, what, resolving commit._
