@@ -5,28 +5,9 @@ import { GroupBox } from '@/components/retro/window'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
-import { AFA_MODELLE, bemessungsgrundlageCent, euroText } from '../wohnung.rules'
-import { dezimalLesen, type WohnungFormular } from '../wohnung.schema'
+import { AFA_MODELLE, euroText } from '../wohnung.rules'
+import { bemessungAusFormular, type WohnungFormular } from '../wohnung.schema'
 import { DatumFeld, FeldZeile, TextFeld, ZahlFeld, feldId } from './formular-feld'
-
-/** AC-14: building basis from the values as typed; "–" while price or land share is missing or invalid. */
-export function bemessungAusFormular(
-  werte: Pick<WohnungFormular, 'kaufpreis' | 'nebenkosten' | 'grundanteilArt' | 'grundanteil'>
-): number | null {
-  const preis = dezimalLesen(werte.kaufpreis, 2)
-  const nebenkosten = dezimalLesen(werte.nebenkosten, 2)
-  const grund = dezimalLesen(werte.grundanteil, 2)
-  if (!preis.ok || !nebenkosten.ok || !grund.ok || grund.wert === null) return null
-  if (werte.grundanteilArt === 'prozent' && grund.wert >= 10000) return null
-  if (werte.grundanteilArt === 'euro' && preis.wert !== null && grund.wert >= preis.wert) return null
-  return bemessungsgrundlageCent({
-    kaufpreisCent: preis.wert,
-    nebenkostenCent: nebenkosten.wert,
-    grundanteilArt: werte.grundanteilArt,
-    grundanteilCent: werte.grundanteilArt === 'euro' ? grund.wert : null,
-    grundanteilHundertstel: werte.grundanteilArt === 'prozent' ? grund.wert : null,
-  })
-}
 
 function GrundanteilArt() {
   const { control } = useFormContext<WohnungFormular>()

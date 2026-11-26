@@ -2,6 +2,7 @@
 // German notation ("1.234,56"); the schema checks them and turns them into a WohnungEingabe
 // with whole cents / hundredths. The current year is an input, so the rules stay pure.
 import { z } from 'zod'
+import { bemessungsgrundlageCent } from './wohnung.rules'
 import type {
   AbrechnungsErgebnis,
   AfaModell,
@@ -164,6 +165,25 @@ export function dezimalText(wert: number | null, stellen: number, fest = true): 
   return fest ? ANZEIGE[stellen].format(zahl) : ANZEIGE_FREI.format(zahl)
 }
 
+/** AC-14: building basis from the values as typed; "–" while price or land share is missing or invalid. */
+export function bemessungAusFormular(
+  werte: Pick<WohnungFormular, 'kaufpreis' | 'nebenkosten' | 'grundanteilArt' | 'grundanteil'>
+): number | null {
+  const preis = dezimalLesen(werte.kaufpreis, 2)
+  const nebenkosten = dezimalLesen(werte.nebenkosten, 2)
+  const grund = dezimalLesen(werte.grundanteil, 2)
+  if (!preis.ok || !nebenkosten.ok || !grund.ok || grund.wert === null) return null
+  if (werte.grundanteilArt === 'prozent' && grund.wert >= 10000) return null
+  if (werte.grundanteilArt === 'euro' && preis.wert !== null && grund.wert >= preis.wert) return null
+  return bemessungsgrundlageCent({
+    kaufpreisCent: preis.wert,
+    nebenkostenCent: nebenkosten.wert,
+    grundanteilArt: werte.grundanteilArt,
+    grundanteilCent: werte.grundanteilArt === 'euro' ? grund.wert : null,
+    grundanteilHundertstel: werte.grundanteilArt === 'prozent' ? grund.wert : null,
+  })
+}
+
 // ---- Field helpers ------------------------------------------------------------------------
 
 type Ctx = { addIssue: (issue: { code: 'custom'; message: string }) => void }
@@ -213,7 +233,8 @@ function text(max: number, fehltMeldung?: string, zuLangMeldung?: string) {
 
 const DATUM = /^\d{4}-\d{2}-\d{2}$/
 
-function gueltigesDatum(wert: string): boolean {
+/** Real calendar date as `YYYY-MM-DD`. */
+export function gueltigesDatum(wert: string): boolean {
   if (!DATUM.test(wert)) return false
   const [j, m, t] = wert.split('-').map(Number)
   const d = new Date(Date.UTC(j, m - 1, t))
