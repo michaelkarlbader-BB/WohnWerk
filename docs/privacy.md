@@ -11,7 +11,7 @@
 **Anwendbares Recht:** DSGVO (EU/DE) inkl. BDSG, TDDDG, DDG – Regeln in `docs/law/gdpr.md`
 **Datenschutz-Stufe:** standard (`docs/PRD.md` → Rahmenbedingungen)
 **Verantwortlicher:** Michael Bader (Privatperson), Anschrift: siehe Impressum – ändert sich bei gewerblichem Angebot
-**Zuletzt geprüft:** 2026-11-18 (PROJ-3 bei der Spezifikation; davor PROJ-1, PROJ-2 am 2026-11-14)
+**Zuletzt geprüft:** 2026-11-26 (PROJ-5 bei der Spezifikation; davor PROJ-3 am 2026-11-18, PROJ-1, PROJ-2 am 2026-11-14)
 
 ---
 
@@ -26,6 +26,7 @@
 | Fehler protokollieren (PROJ-1, PROJ-2) | Fehlermeldung, Zeitpunkt, aufgerufene Adresse (nur Bereich + Datensatz-ID); **ohne** Passwort, Token, vollständige E-Mail-Adresse oder Eingabewerte | Nutzer | Art. 6 Abs. 1 lit. f DSGVO (Betrieb und Fehlerbehebung) | Server-Protokoll laut Vercel – **nicht ermittelt**; Fehler-Tracking-Dienst wird bei `/deploy` entschieden | Vercel |
 | Darstellung und Fenstergröße merken (PROJ-2) | Hell/Dunkel/Wie System, Fenster maximiert ja/nein – kein Personenbezug im Wert | Nutzer des Geräts | kein personenbezogenes Datum im Wert; Zugriff auf das Endgerät nach § 25 Abs. 2 Nr. 2 TDDDG (vom Nutzer ausdrücklich gewählt) | bis der Nutzer die Browserdaten löscht bzw. 1 Jahr (Cookie); „Wiederherstellen“ löscht das Cookie | keine (nur im Browser) |
 | Wohnungen verwalten (PROJ-3) | Anschrift, Grundbuchangaben, Kauf-/Verkaufs- und Steuerdaten, Hausgeld und Jahresabrechnungen, Freitext-Notiz (des Nutzers); Name der Verwaltung, Ansprechpartner, Telefon, E-Mail (Dritte); Namen und Anteile der Miteigentümer (Dritte) | Nutzer; Ansprechpartner der WEG-Verwaltung; Miteigentümer | Nutzer: Art. 6 Abs. 1 lit. b DSGVO (Nutzungsvertrag); Dritte: Art. 6 Abs. 1 lit. f DSGVO (berechtigtes Interesse des Nutzers an der Verwaltung seines Eigentums; geschäftliche Kontaktdaten bzw. Grundbuch-Miteigentum, erwartbar) | bis der Nutzer die Wohnung oder sein Konto löscht (sofort, mit allen abhängigen Einträgen); verkaufte Wohnungen bleiben bis zur Löschung durch den Nutzer (eigene steuerliche Nachweispflicht) | Supabase, Vercel |
+| Mieter verwalten (PROJ-5) | Anrede, Vor- und Nachname, Telefon, E-Mail, weitere Anschrift (z. B. nach dem Auszug), Freitext-Notiz – **kein** Geburtsdatum, **keine** Bankverbindung, keine Ausweis- oder Bonitätsdaten | Mieter des Nutzers (aktuelle, künftige, ehemalige) | Art. 6 Abs. 1 lit. b DSGVO aus Sicht des Nutzers als Vermieter (Durchführung und Abwicklung des Mietverhältnisses bzw. dessen Anbahnung); Betrieb von WohnWerk für den Nutzer: Art. 6 Abs. 1 lit. b (Nutzungsvertrag) | bis der Nutzer den Mieter oder sein Konto löscht (sofort); Kontaktdaten lassen sich jederzeit einzeln leeren. Kein automatisches Löschen: Der Nutzer ist als Vermieter Verantwortlicher für seine Mieterdaten und entscheidet selbst über deren Löschung (entschieden 2026-11-26) | Supabase, Vercel |
 
 ### Gerätespeicher (Cookies / localStorage, § 25 TDDDG)
 
@@ -41,7 +42,8 @@ Für die Datenschutzerklärung: WohnWerk setzt **keine** Analyse-, Werbe- oder T
 
 ## Besondere Kategorien (Art. 9 DSGVO)
 
-- keine in PROJ-1, PROJ-2 und PROJ-3 (Notizfelder sind für Wohnungsangaben gedacht; keine Gesundheits- o. ä. Angaben vorgesehen). Hinweis für spätere Features: Mieterdaten sind personenbezogene Daten Dritter, aber nach aktuellem Stand keine besonderen Kategorien.
+- keine in PROJ-1, PROJ-2, PROJ-3 und PROJ-5 (Notizfelder sind für Wohnungs- bzw. Vertragsangaben gedacht; keine Gesundheits- o. ä. Angaben vorgesehen).
+- **Risiko Mieter-Notiz (PROJ-5):** Ein Freitextfeld zu einer Person lädt zu Angaben wie „Rollstuhlfahrer“, „krank“ oder „Mietrückstand wegen Jobverlust“ ein – das wären Gesundheitsdaten (Art. 9) bzw. unnötige Angaben. Gegenmaßnahme: Hinweis direkt am Feld (PROJ-5 AC), keine Pflicht und keine Auswertung des Felds.
 
 ## Auftragsverarbeiter
 
@@ -79,9 +81,12 @@ Für die Datenschutzerklärung: WohnWerk setzt **keine** Analyse-, Werbe- oder T
 - [x] Datenschutzerklärung muss die Tabelle „Gerätespeicher“ und Cloudflare/Brevo/Vercel/Supabase nennen → Entwurf 2026-11-15 in `src/app/datenschutz/page.tsx`, rechtliche Prüfung durch den Nutzer offen
 - [ ] Datenschutzerklärung und Impressum erstellen (Generator oder Anwalt) – vor dem ersten `/deploy`
 - [ ] Vor dem Angebot an Dritte: Rollenklärung für Mieterdaten (siehe Fragen unten)
+- [ ] **Informationspflicht gegenüber den Mietern (Art. 13/14 DSGVO) – Aufgabe des Nutzers als Vermieter, nicht der App:** Mieter erfahren, dass ihre Daten zur Verwaltung des Mietverhältnisses gespeichert werden (üblich: Datenschutzhinweis zum Mietvertrag). Prüfen, ob die eigenen Mietverträge einen solchen Hinweis haben (seit 2026-11-26, PROJ-5)
+- [x] Aufbewahrung ehemaliger Mieter → entschieden 2026-11-26: Der Vermieter ist für seine Mieterdaten verantwortlich; sie bleiben, bis er sie oder sein Konto löscht. WohnWerk löscht nicht automatisch und erinnert nicht
+- [x] **Vercel ohne AVV und Mieterdaten:** Mit PROJ-5 laufen Kontaktdaten der Mieter durch Vercel (Seitenaufbau, Server-Logs) → Ausnahme vom 2026-11-15 vom Nutzer am 2026-11-26 auch dafür bestätigt; Wechsel auf Vercel Pro weiterhin vor dem Angebot an Dritte
 
 ## Für einen Anwalt / Datenschutzberater
 
-- **Rollen bei Mieterdaten, sobald andere Vermieter WohnWerk nutzen:** Jeder Vermieter erfasst Daten seiner Mieter, der Ansprechpartner seiner WEG-Verwaltungen und seiner Miteigentümer (PROJ-3). Ist der Betreiber von WohnWerk dann Auftragsverarbeiter der Vermieter (mit AVV zwischen WohnWerk und jedem Nutzer, z. B. in den AGB) – und welche Pflichten folgen daraus für den Betreiber als Privatperson bzw. später als Unternehmen?
+- **Rollen bei Mieterdaten, sobald andere Vermieter WohnWerk nutzen** (Produktentscheidung 2026-11-26: der Vermieter ist Verantwortlicher für seine Mieterdaten; zu bestätigen bleibt die Folge für den Betreiber): Jeder Vermieter erfasst Daten seiner Mieter, der Ansprechpartner seiner WEG-Verwaltungen und seiner Miteigentümer (PROJ-3). Ist der Betreiber von WohnWerk dann Auftragsverarbeiter der Vermieter (mit AVV zwischen WohnWerk und jedem Nutzer, z. B. in den AGB) – und welche Pflichten folgen daraus für den Betreiber als Privatperson bzw. später als Unternehmen?
 - **CAPTCHA ohne Einwilligung:** Cloudflare Turnstile wird auf Anmelde- und Registrierungsformularen geladen und verarbeitet IP- und Browsersignale. Reicht hier „unbedingt erforderlich“ nach § 25 Abs. 2 Nr. 2 TDDDG plus Information in der Datenschutzerklärung, oder ist eine Einwilligung nötig? Kurz mitbestätigen lassen: Das 1-Jahres-Cookie für „Fenster maximiert“ und der localStorage-Eintrag für die Darstellung werden nur nach ausdrücklicher Wahl des Nutzers gesetzt – ebenfalls ohne Einwilligung zulässig?
 - **Impressumspflicht als Privatperson:** Ist für eine nur privat genutzte, aber öffentlich erreichbare Web-App mit Anmeldeseite ein Impressum nach DDG nötig – und ab wann (Einladung erster Testnutzer, gewerbliches Angebot)?
