@@ -19,16 +19,16 @@
 | Hausgeld-Vorauszahlung | Monatliches Hausgeld einer Wohnung ab einem Datum (laut Wirtschaftsplan) | über die Wohnung |
 | Jahresabrechnung | Ergebnis der WEG-Abrechnung je Wirtschaftsjahr (Nach-/Rückzahlung, Zahlungsdatum, optional Rücklagenzuführung und umlagefähige Kosten) | über die Wohnung |
 | Mieter | Eine Person (Anrede, Vor- und Nachname, Telefon, E-Mail, optionale weitere Anschrift z. B. nach dem Auszug, Notiz) – kein Geburtsdatum, keine Bankverbindung; gleiche Namen erlaubt | der Nutzer |
-| Mietvertrag | Ein Vertrag über eine Wohnung mit Laufzeit, Vertragsart (Standard/Staffel/Index) und Kaution | über die Wohnung |
-| Vertragspartei | Verknüpft einen Mieter mit einem Mietvertrag | über den Vertrag |
-| Mietbestandteil | Ein Betrag eines Vertrags (Kaltmiete, BK-, HK-Vorauszahlung, Zuschlag) gültig ab einem Datum | über den Vertrag |
+| Mietvertrag | Ein Vertrag über eine Wohnung mit Laufzeit (Mietbeginn/-ende), eigenem Vermietungszeitraum („von mir vermietet ab/bis“, für vermietet gekaufte oder verkaufte Wohnungen), Vertragsart (Standard/Staffel/Index mit optionalem Index-Ausgangswert), Kaution (Betrag, Art, Eingang, Kautionskonto, Rückzahlung) und Notiz (PROJ-6) | der Nutzer, über die Wohnung |
+| Vertragspartei | Verknüpft einen Mieter mit einem Mietvertrag (Reihenfolge wie erfasst) | über den Vertrag |
+| Mietbestandteil | Ein Monatsbetrag eines Vertrags (Kaltmiete, BK- oder HK-Vorauszahlung bzw. -Pauschale, Zuschlag) **ab Vermietungsbeginn**; spätere Werte entstehen über Mietanpassungen mit Gültig-ab (PROJ-7) | über den Vertrag |
 | Mietanpassung | Dokumentierte Änderung (Grund, Gültig ab, alter/neuer Betrag); vorab hinterlegte Staffeln sind geplante Anpassungen | über den Vertrag |
 | Darlehen | Ein Kredit mit Bank, Betrag, Auszahlung, Zins, Rate und Zinsmethode; die Art des Verteilschlüssels (Fläche, Kaufpreis, fest) gilt je Darlehen | der Nutzer |
 | Darlehensereignis | Sondertilgung, Zins- oder Ratenänderung ab einem Datum | über das Darlehen |
 | Restschuld-Stichtag | Restschuld laut Bank zu einem Datum (Ankerpunkt) | über das Darlehen |
 | Darlehenszuordnung | Verknüpft ein Darlehen mit einer Wohnung und ihrem Anteil | über das Darlehen |
 
-**Berechnet, nicht gespeichert:** aktuelles Hausgeld, „verkauft“, Bemessungsgrundlage (PROJ-3), Abschreibungsplan, Tilgungsplan, aktuelle Restschuld, aktuelle Miete, aufgeteilte Zins-/Tilgungsbeträge je Wohnung – immer frisch aus den erfassten Daten.
+**Berechnet, nicht gespeichert:** aktuelles Hausgeld, „verkauft“, Bemessungsgrundlage (PROJ-3), Abschreibungsplan, Tilgungsplan, aktuelle Restschuld, aktuelle Miete, Vertragsstatus (künftig/aktiv/beendet), Vermietungszeitraum, Gesamtmiete, Kautionseinbehalt, „ehemaliger Mieter“ (PROJ-6), aufgeteilte Zins-/Tilgungsbeträge je Wohnung – immer frisch aus den erfassten Daten.
 
 **Später (PROJ-12 bis PROJ-17):** Bankkonto, Kontobuchung (Zuordnung verweist auf eine Wohnung), Betriebskostenabrechnung, Abo.
 
@@ -37,8 +37,9 @@
 - Ein Profil besitzt viele Wohnungen, Mieter und Darlehen – alles hängt am Profil; jeder Nutzer sieht nur seine eigenen Daten. Wird das Konto gelöscht, wird alles Abhängige mitgelöscht; bei eingerichteter 2FA sind Daten nur mit zweiter Stufe sichtbar (ADR-001 in `docs/decisions.md`).
 - Freigabeliste und Fehlversuche stehen für sich und verweisen auf kein Profil (sie betreffen auch Adressen ohne Konto). Löscht ein Nutzer sein Konto, wird der Freigabelisten-Eintrag seiner E-Mail-Adresse mitgelöscht (PROJ-1 AC-29). Der Wachhalter-Puls steht ebenfalls für sich, ohne Bezug zu Profil oder Nutzerdaten.
 - Eine Wohnung hat viele Hausgeld-Vorauszahlungen (je Gültig-ab-Datum eine), höchstens eine Jahresabrechnung je Jahr, keinen oder mehrere Miteigentümer (Anteile zusammen mit dem eigenen Anteil 100 %) und über die Zeit viele Mietverträge (höchstens einer gleichzeitig aktiv).
-- Ein Mietvertrag gehört zu genau einer Wohnung und hat einen oder mehrere Mieter (über Vertragspartei); ein Mieter kann über die Zeit mehrere Verträge haben.
-- Ein Mietvertrag hat viele Mietbestandteile und Mietanpassungen; eine Anpassung erzeugt ab ihrem Datum einen neuen Wert des betroffenen Bestandteils.
+- Ein Mietvertrag gehört zu genau einer Wohnung und hat einen oder mehrere Mieter (über Vertragspartei); ein Mieter kann über die Zeit mehrere Verträge haben. Je Wohnung überschneiden sich die Vermietungszeiträume zweier Verträge an keinem Tag – daraus folgt „höchstens ein aktiver Vertrag“ (PROJ-6).
+- Wohnungen und Mieter, an denen ein Mietvertrag hängt, können nicht gelöscht werden (Löschschutz, PROJ-6); die Kontolöschung entfernt trotzdem alles, weil die Verträge dabei mitgelöscht werden. „Alle meine Daten löschen“ (PROJ-10) muss Verträge vor oder zusammen mit Wohnungen und Mietern löschen.
+- Ein Mietvertrag hat viele Mietbestandteile (je Vertrag höchstens eine Kaltmiete, eine BK- und eine HK-Position, beliebig viele Zuschläge) und Mietanpassungen; eine Anpassung erzeugt ab ihrem Datum einen neuen Wert des betroffenen Bestandteils.
 - Ein Darlehen hat viele Ereignisse und Restschuld-Stichtage.
 - Darlehen und Wohnungen sind **n:m** über die Darlehenszuordnung verbunden; die Anteile eines Darlehens ergeben zusammen 100 %.
 
