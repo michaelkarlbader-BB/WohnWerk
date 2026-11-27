@@ -52,8 +52,22 @@ describe('texts', () => {
 
 describe('anrufZiel (AC-4)', () => {
   it('keeps only "+" and digits', () => {
-    expect(anrufZiel('+49 (0)89 / 123-45')).toBe('tel:+4908912345')
+    expect(anrufZiel('+49 89 / 123-45')).toBe('tel:+498912345')
     expect(anrufZiel('0171 2345678')).toBe('tel:01712345678')
+  })
+
+  it('drops the "(0)" after a country code, because it is not dialled from abroad (BUG-1)', () => {
+    expect(anrufZiel('+49 (0)89 / 123-45')).toBe('tel:+498912345')
+    expect(anrufZiel('+49 (0) 89 123456')).toBe('tel:+4989123456')
+    expect(anrufZiel('+49( 0 )171 2345678')).toBe('tel:+491712345678')
+    expect(anrufZiel('0049 (0)89 123456')).toBe('tel:004989123456')
+  })
+
+  it('keeps the 0 of a number without country code and any other bracket', () => {
+    expect(anrufZiel('(0)89 123456')).toBe('tel:089123456')
+    expect(anrufZiel('(089) 123456')).toBe('tel:089123456')
+    expect(anrufZiel('+1 (212) 555-0100')).toBe('tel:+12125550100')
+    expect(anrufZiel('+39 06 1234')).toBe('tel:+39061234')
   })
 
   it('drops a "+" that is not the first sign', () => {

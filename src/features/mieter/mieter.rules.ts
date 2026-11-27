@@ -56,11 +56,15 @@ export function loeschFrage(name: Name): string {
 
 /**
  * Target of the call link on the phone card (AC-4): "tel:" with "+" and digits only, or null
- * when the number holds no digit.
+ * when the number holds no digit. After a country code ("+49" or "0049") the German "(0)" is
+ * dropped: it marks the trunk 0 that is not dialled from abroad ("+49 (0)89" → "+4989"). Without
+ * a country code it stays ("(0)89" → "089").
  */
 export function anrufZiel(telefon: string | null): string | null {
   if (!telefon) return null
-  const ziffern = telefon.replace(/[^\d+]/g, '')
+  const international = /^\s*(\+|00)/.test(telefon)
+  const ohneVerbindungsnull = international ? telefon.replace(/\(\s*0\s*\)/g, '') : telefon
+  const ziffern = ohneVerbindungsnull.replace(/[^\d+]/g, '')
   const ohnePlusMitten = ziffern.slice(0, 1) + ziffern.slice(1).replace(/\+/g, '')
   return /\d/.test(ohnePlusMitten) ? `tel:${ohnePlusMitten}` : null
 }
