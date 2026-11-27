@@ -7,6 +7,54 @@
 
 > Legende: `[x]` in diesem Lauf geprüft (mit Beleg) · `[ ] BUG` als fehlerhaft belegt · `[!] NOT VERIFIED` in diesem Lauf nicht prüfbar (mit Grund)
 
+## Re-Verifikation 2026-11-27 (nach `/build PROJ-5`, BUG-1)
+
+**Umfang:** `re-verification — git diff --stat 98667b9..HEAD` (Stand `3b8a2b8`):
+- `src/features/mieter/mieter.rules.ts` (einzige geänderte Produktionsdatei, nur `anrufZiel`)
+- `src/features/mieter/mieter.rules.test.ts` (Test)
+- `docs/tech-debt.md` (nur Text von TD-2)
+
+Ein unabhängiger `qa-engineer`-Lauf mit allen drei Bereichen (Abnahme → Sicherheit → Regression), beschränkt auf den Diff und BUG-1. BUG-2 und BUG-3 (Deferred) berührt der Diff nicht (Suche nach `migrations|mieter-liste|actions|data` im Diff: keine Treffer).
+
+**Testläufe (einmal, vor der Lane):**
+- [x] `npm test` → 57 Dateien, 1.111/1.111 bestanden (TD-2 diesmal grün)
+- [x] `npm run build` → exit 0, „Compiled successfully“ (App-Code geändert)
+- Migrations-Rundlauf: skipped — `supabase/migrations/` unverändert seit 2026-11-27 (`git diff --stat 98667b9..HEAD`)
+- E2E-Suite: nicht erneut gelaufen – der Diff berührt keine Seite und keinen Ablauf der bestehenden E2E-Tests
+
+**Ergebnisse:**
+- [x] **BUG-1 behoben** für die gemeldete Schreibweise und ihre üblichen Varianten. Laufzeit (QA-Konto, 9 Mieter direkt angelegt, `GET /mieter`, `href` der Handy-Karten ausgelesen, danach aufgeräumt):
+  - „+49 (0)89 123456“ → `tel:+4989123456`
+  - „+49( 0 )171 2345678“ → `tel:+491712345678`
+  - „0049 (0)89 123456“ → `tel:004989123456`
+  - „+44 (0)20 7946 0958“ → `tel:+442079460958`
+  
+  Sweep erneut: ``grep -rn '`tel:' src --include=*.ts --include=*.tsx | grep -v '\.test\.'`` → 1 Treffer, die korrigierte Funktion selbst (`mieter.rules.ts:69`). Eine seltene Restschreibweise derselben Art ist als BUG-4 erfasst.
+- [x] **AC-4 Anruf-Ziel:** Was vorher richtig gewählt wurde, wählt weiter gleich.
+  - 200.000 Zufallseingaben über das von Schema/DB erlaubte Alphabet: alt = neu für jede Nummer ohne Ländervorwahl und jede internationale ohne „(0)“.
+  - Unverändert auch zur Laufzeit: „0171 2345678“, „(0)89 123456“ → `tel:089123456`, „+1 (212) 555-0100“, „+39 06 1234“.
+  - Ausnahme: ein „(0)“ an anderer Stelle → BUG-5.
+  - `npx vitest run src/features/mieter/mieter.rules.test.ts src/features/mieter/components/mieter-liste.test.tsx` → 31/31.
+- [x] **Sicherheit (Diff):** Das Link-Ziel ist für jede Eingabe nur `tel:` + optional `+` + ASCII-Ziffern.
+  - `mieter.rules.ts:66-69`.
+  - Fuzz mit 200.000 Eingaben, auch Unicode-Ziffern, Vollbreite, Steuerzeichen, `:`/`%`/`?`/`&`: 0 Abweichungen von `/^tel:\+?[0-9]+$/`.
+  - Alle 9 gerenderten `href` passen.
+- [x] **Regression (Diff):** einziger Aufrufer von `anrufZiel` ist `mieter-liste.tsx:169`. Die übrigen Funktionen in `mieter.rules.ts` sind unverändert (Diff-Hunk nur `@@ -56,11 +56,15 @@`); ihre Tests sind grün. Kein anderes Feature importiert das Modul.
+- [x] **Teständerung (SEC-08):** Korrektur einer falschen Erwartung, keine Abschwächung.
+  - Die alte Erwartung `tel:+4908912345` hielt genau den BUG-1-Fehler fest. Die „(0)“-Eingabe wird jetzt strenger geprüft (`mieter.rules.test.ts:60`), dazu 3 neue „(0)“-Fälle und 4 Gegenfälle.
+  - Rotprobe per Mutanten in Scratch-Kopien:
+    - Stand vor dem Fix → rot
+    - „(0)“ immer entfernen → rot
+    - ohne `\s*` → rot
+    - nur `+` statt `+|00` → rot
+    - ohne `/g` → bleibt grün (kein Test mit zwei „(0)“; hängt mit BUG-5 zusammen)
+
+**Übernommen aus dem ersten Lauf (2026-11-27), in diesem Lauf nicht erneut geprüft:** alle übrigen AC/EC, die Sicherheitsprüfungen außerhalb des Diffs (Authentifizierung, Autorisierung, Endpunkt-Injection, Rate Limiting, Bundle-Secrets, Antwortdaten, Formulare) und die Regression von PROJ-1 bis PROJ-4. Der Diff berührt nur `anrufZiel`, eine reine Funktion ohne IO. Die Häkchen unten sind die des ersten Laufs.
+
+---
+
+## Erster Lauf 2026-11-27 (`full`)
+
 **Testläufe (einmal, vor den Prüf-Lanes):**
 - `npm test` → 56 Dateien, 1.094 bestanden, 1 fehlgeschlagen (`register-abschreibungsplan.test.tsx:107`, Zeitgrenze 5 s; bekannter Wackeltest TD-2 aus PROJ-4, einzeln 9/9 grün – siehe Regression)
 - `npx vitest run src/features/mieter/mieter.data.test.ts --reporter=verbose` → 15/15 gegen das Dev-Projekt, keiner übersprungen
@@ -136,7 +184,7 @@ Angewendet: SEC-01, SEC-02, SEC-03, SEC-05, SEC-06 aus `docs/kit/guides/security
 
 #### BUG-1: Anruf-Link wählt bei „+49 (0)…“ eine falsche Nummer
 - **Severity:** Medium
-- **Status:** Open (vom Nutzer bestätigt, 2026-11-27)
+- **Status:** Fixed (2026-11-27, re-verified) – `334e00c`; seltene Restschreibweise derselben Art → BUG-4
 - **Class:** Telefonnummer wird zum Wählziel normalisiert, ohne die in DE übliche Schreibweise „(0)“ nach der Ländervorwahl zu entfernen – erlaubte Eingabeformate werden bei der Normalisierung nicht behandelt
 - **Control / AC:** AC-4
 - **Sweep:** ``grep -rn '`tel:' src --include=*.ts --include=*.tsx | grep -v '\.test\.'`` — 1 Treffer (`src/features/mieter/mieter.rules.ts:65`); zusätzlich hält `mieter.rules.test.ts:55` das falsche Ergebnis `tel:+4908912345` als erwartet fest
@@ -170,12 +218,44 @@ Angewendet: SEC-01, SEC-02, SEC-03, SEC-05, SEC-06 aus `docs/kit/guides/security
   3. Erwartet: Wert abgelehnt (wie im Zod-Schema `mieter.schema.ts:72`) oder als reine Adresse kodiert
   4. Tatsächlich: Mailprogramm öffnet sich mit vorbefülltem Betreff/Text. Betrifft nur eigene Daten (eigenes JWT oder später eine manipulierte JSON-Sicherung beim Import, PROJ-10); `javascript:` bleibt hinter `mailto:` wirkungslos
 
+#### BUG-4: Anruf-Link bei „(+49) (0)89 …“ weiterhin falsch (Rest von BUG-1)
+- **Severity:** Low
+- **Status:** Deferred (neuer nicht blockierender Befund der Re-Verifikation, 2026-11-27)
+- **Class:** Telefonnummer wird zum Wählziel normalisiert, ohne die „(0)“-Schreibweise in allen erlaubten Formen zu behandeln. Die Erkennung „international“ (`mieter.rules.ts:65`, `/^\s*(\+|00)/`) greift nicht, wenn die Vorwahl selbst in Klammern steht.
+- **Control / AC:** AC-4
+- **Sweep:** `grep -rnF '(\+|00)' src --include=*.ts --include=*.tsx | grep -v '\.test\.'` — 1 Treffer (`src/features/mieter/mieter.rules.ts:65`)
+- **Steps to Reproduce:**
+  1. Mieter mit Telefon „(+49) (0)89 123456“ speichern (laut Schema `mieter.schema.ts:52` und DB erlaubt)
+  2. `GET /mieter`, Handy-Karte
+  3. Erwartet: `tel:+4989123456`
+  4. Tatsächlich: `tel:+49089123456` (Laufzeitprobe); „(0049) (0)89 123456“ entsprechend `tel:0049089123456`
+
+#### BUG-5: „(0)“ wird an jeder Stelle einer internationalen Nummer entfernt, nicht nur nach der Ländervorwahl
+- **Severity:** Low
+- **Status:** Deferred (neuer nicht blockierender Befund der Re-Verifikation, durch den BUG-1-Fix entstanden, 2026-11-27)
+- **Class:** Normalisierungsschritt wirkt global statt an der dokumentierten Stelle. Der Kommentar `mieter.rules.ts:59-61` sagt „after a country code“, `:66` ersetzt mit `/g` überall.
+- **Control / AC:** AC-4
+- **Sweep:** `grep -rnF 's*0\s*' src --include=*.ts --include=*.tsx | grep -v '\.test\.'` — 1 Treffer (`src/features/mieter/mieter.rules.ts:66`)
+- **Steps to Reproduce:**
+  1. Telefon „+49 89 1234 (0)“ speichern (z. B. Zentrale „-0“ in Klammern)
+  2. `GET /mieter`, Handy-Karte
+  3. Erwartet: `tel:+498912340` (so vor dem Fix)
+  4. Tatsächlich: `tel:+49891234` – eine Ziffer fehlt (Laufzeitprobe); ebenso „+49 89 (0)1234“ → `tel:+49891234` (vorher `+498901234`)
+
 ### Summary
-- **Acceptance Criteria:** 24/26 bestanden, 2 NOT VERIFIED (AC-4, AC-12 – Browser), davon AC-4 zusätzlich mit BUG-1; Edge Cases 6/6 bestanden (EC-3 Statusleisten-Hinweis nicht prüfbar)
-- **Bugs Found:** 3 (0 critical, 0 high, 1 medium, 2 low) – Open: 1, Deferred: 2 (vom Nutzer bestätigt)
-- **Security:** 10 Prüfbereiche belegt (28 Einzelprüfungen der Sicherheits-Lane), 6 NOT VERIFIED – Rate Limiting, Brute Force (entfällt), 2FA-Regel zur Laufzeit, AC-22/AC-26 zur Laufzeit, Header auf Vercel
-- **Regression:** keine durch PROJ-5 verursacht; TD-2 und E2E-Kaltstart als bekannte Zeitprobleme eingeordnet
-- **Production Ready:** YES – kein Critical/High-Bug; BUG-1 ist Open, daher bleibt der Status In Review
-- **Recommendation:** BUG-1 mit `/build PROJ-5` beheben, dann `/qa PROJ-5` (Re-Verifikation in der Breite des Fixes)
+- **Acceptance Criteria:** 24/26 bestanden, 2 NOT VERIFIED (AC-4, AC-12 – Browser); Edge Cases 6/6 bestanden (EC-3 Statusleisten-Hinweis nicht prüfbar). Re-Verifikation: Anruf-Ziel von AC-4 für die üblichen Schreibweisen bestätigt.
+- **Bugs Found:** 5 (0 critical, 0 high, 1 medium, 4 low)
+  - Fixed: 1 (BUG-1)
+  - Open: 0
+  - Deferred: 4 (BUG-2, BUG-3 vom Nutzer bestätigt; BUG-4, BUG-5 aus der Re-Verifikation)
+- **Security:** 10 Prüfbereiche belegt (28 Einzelprüfungen der Sicherheits-Lane, erster Lauf) plus Link-Ziel-Prüfung des Diffs; 6 NOT VERIFIED:
+  - Rate Limiting
+  - Brute Force (entfällt)
+  - 2FA-Regel zur Laufzeit
+  - AC-22 und AC-26 zur Laufzeit
+  - Header auf Vercel
+- **Regression:** keine durch PROJ-5 verursacht. Suite in der Re-Verifikation 1.111/1.111.
+- **Production Ready:** YES – kein Critical/High-Bug, kein Open-Bug. Die NOT-VERIFIED-Punkte, vor allem die Handy-Darstellung (AC-4) und die Rückfrage bei ungespeicherten Änderungen (AC-12), bleiben offen.
+- **Recommendation:** Approved. Optional `/e2e-tests PROJ-5`; die vier Deferred-Fehler später gesammelt mit `/build PROJ-5 deferred`.
 
 > „Production Ready: YES“ heißt *keine Critical/High-Bugs* – nicht, dass alles geprüft wurde. Die NOT-VERIFIED-Punkte oben sind weiter offen und brauchen einen Menschen oder `/e2e-tests`.
