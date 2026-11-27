@@ -3,8 +3,12 @@ import { notFound } from 'next/navigation'
 import { cache } from 'react'
 import { tabTitel } from '@/components/rahmen/navigation.rules'
 import { seiteSchuetzen } from '@/features/konto/seite-schuetzen'
+import { VertraegeRegister } from '@/features/mietvertraege/components/vertraege-register'
+import { vertragsUebersichtLesen } from '@/features/mietvertraege/mietvertrag.data'
+import { vertraegeDesMieters } from '@/features/mietvertraege/mietvertrag.rules'
 import { MieterDetail } from '@/features/mieter/components/mieter-detail'
 import { istUuid, mieterLesen } from '@/features/mieter/mieter.data'
+import { heuteBerlin } from '@/lib/betrag-datum.rules'
 import { fehlerCode } from '@/lib/fehler-code'
 
 type Props = { params: Promise<{ id: string }> }
@@ -31,9 +35,9 @@ export default async function MieterDetailSeite({ params }: Props) {
   await seiteSchuetzen(istUuid(id) ? `/mieter/${id}` : '/mieter') // checks itself
   if (!istUuid(id)) notFound()
 
-  let mieter
+  let mieter, vertraege
   try {
-    mieter = await lesen(id)
+    ;[mieter, vertraege] = await Promise.all([lesen(id), vertragsUebersichtLesen()])
   } catch (fehler) {
     // AC-26: area, record id and error code only.
     console.error('[mieter] Laden fehlgeschlagen', { bereich: 'mieter', id, code: fehlerCode(fehler) })
@@ -41,5 +45,12 @@ export default async function MieterDetailSeite({ params }: Props) {
   }
   if (!mieter) notFound()
 
-  return <MieterDetail key={mieter.id} mieter={mieter} />
+  // PROJ-6 AC-31: the route puts the tab "Verträge" together - `mieter` never imports lease code.
+  return (
+    <MieterDetail
+      key={mieter.id}
+      mieter={mieter}
+      vertraege={<VertraegeRegister variante="mieter" zeilen={vertraegeDesMieters(vertraege, mieter.id, heuteBerlin(new Date()))} />}
+    />
+  )
 }

@@ -3,6 +3,9 @@ import { notFound } from 'next/navigation'
 import { cache } from 'react'
 import { tabTitel } from '@/components/rahmen/navigation.rules'
 import { seiteSchuetzen } from '@/features/konto/seite-schuetzen'
+import { VertraegeRegister } from '@/features/mietvertraege/components/vertraege-register'
+import { vertragsUebersichtLesen } from '@/features/mietvertraege/mietvertrag.data'
+import { vertraegeDerWohnung } from '@/features/mietvertraege/mietvertrag.rules'
 import { WohnungDetail } from '@/features/wohnungen/components/wohnung-detail'
 import { istUuid, wohnungLesen } from '@/features/wohnungen/wohnung.data'
 import { fehlerCode } from '@/lib/fehler-code'
@@ -32,9 +35,9 @@ export default async function WohnungSeite({ params }: Props) {
   await seiteSchuetzen(istUuid(id) ? `/wohnungen/${id}` : '/wohnungen') // checks itself (BUG-2)
   if (!istUuid(id)) notFound()
 
-  let wohnung
+  let wohnung, vertraege
   try {
-    wohnung = await lesen(id)
+    ;[wohnung, vertraege] = await Promise.all([lesen(id), vertragsUebersichtLesen()])
   } catch (fehler) {
     // AC-36: area, record id and error code only.
     console.error('[wohnungen] Laden fehlgeschlagen', { bereich: 'wohnungen', id, code: fehlerCode(fehler) })
@@ -42,5 +45,16 @@ export default async function WohnungSeite({ params }: Props) {
   }
   if (!wohnung) notFound()
 
-  return <WohnungDetail key={wohnung.id} wohnung={wohnung} stichtag={heuteBerlin(new Date())} />
+  // PROJ-6 AC-28: the route puts the tab "Verträge" together - `wohnungen` never imports lease code.
+  const stichtag = heuteBerlin(new Date())
+  return (
+    <WohnungDetail
+      key={wohnung.id}
+      wohnung={wohnung}
+      stichtag={stichtag}
+      vertraege={
+        <VertraegeRegister variante="wohnung" wohnungId={wohnung.id} zeilen={vertraegeDerWohnung(vertraege, wohnung.id, stichtag)} />
+      }
+    />
+  )
 }

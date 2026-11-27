@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const h = vi.hoisted(() => ({
   schuetzen: vi.fn(),
   lesen: vi.fn(),
+  uebersicht: vi.fn(),
   notFound: vi.fn(() => {
     throw new Error('NOT_FOUND')
   }),
@@ -12,6 +13,7 @@ const h = vi.hoisted(() => ({
 vi.mock('server-only', () => ({}))
 vi.mock('next/navigation', () => ({ notFound: h.notFound, redirect: vi.fn() }))
 vi.mock('@/features/konto/seite-schuetzen', () => ({ seiteSchuetzen: h.schuetzen }))
+vi.mock('@/features/mietvertraege/mietvertrag.data', () => ({ vertragsUebersichtLesen: h.uebersicht }))
 vi.mock('@/features/mieter/mieter.data', async (original) => {
   const echt = await original<typeof import('@/features/mieter/mieter.data')>()
   return { ...echt, mieterLesen: h.lesen }
@@ -28,6 +30,28 @@ const titel = async (id: string) =>
   })).title
 
 beforeEach(() => {
+  h.uebersicht.mockReset().mockResolvedValue([
+    {
+      id: 'v-eigen',
+      mietbeginn: '2020-01-01',
+      mietende: null,
+      vermietetAb: null,
+      vermietetBis: null,
+      wohnung: { id: 'w1', bezeichnung: 'WE 03' },
+      mieter: [{ id: ID, vorname: 'Thomas', nachname: 'Müller' }],
+      bestandteile: [{ art: 'kaltmiete', monatCent: 80000 }],
+    },
+    {
+      id: 'v-fremd',
+      mietbeginn: '2021-01-01',
+      mietende: null,
+      vermietetAb: null,
+      vermietetBis: null,
+      wohnung: { id: '99999999-9999-4999-8999-999999999999', bezeichnung: 'WE 09' },
+      mieter: [{ id: '99999999-9999-4999-8999-999999999999', vorname: null, nachname: 'Kaiser' }],
+      bestandteile: [{ art: 'kaltmiete', monatCent: 1 }],
+    },
+  ])
   h.schuetzen.mockReset().mockResolvedValue({ id: 'u1' })
   h.lesen.mockReset().mockResolvedValue({ id: ID, version: 2, vorname: 'Thomas', nachname: 'Müller' })
   h.notFound.mockClear()
@@ -81,6 +105,21 @@ describe('tenant detail route', () => {
     await expect(seite(ID)).rejects.toThrow('Mieter konnte nicht geladen werden.')
     expect(protokoll.mock.calls[0][1]).toEqual({ bereich: 'mieter', id: ID, code: '42501' })
     expect(JSON.stringify(protokoll.mock.calls)).not.toMatch(/Müller|Vertraulich/)
+    protokoll.mockRestore()
+  })
+
+  it('hands the tab "Verträge" with only the leases of this tenant to the detail (PROJ-6 AC-31)', async () => {
+    const element = (await seite(ID)) as { props: { vertraege: { props: Record<string, unknown> } } }
+    const register = element.props.vertraege.props
+    expect(register.variante).toBe('mieter')
+    expect((register.zeilen as { id: string }[]).map((z) => z.id)).toEqual(['v-eigen'])
+  })
+
+  it('passes a load error of the leases on like its own (PROJ-6)', async () => {
+    const protokoll = vi.spyOn(console, 'error').mockImplementation(() => {})
+    h.uebersicht.mockRejectedValue(new Error('Müller', { cause: { code: '08006' } }))
+    await expect(seite(ID)).rejects.toThrow()
+    expect(protokoll.mock.calls[0][1]).toEqual({ bereich: 'mieter', id: ID, code: '08006' })
     protokoll.mockRestore()
   })
 })
