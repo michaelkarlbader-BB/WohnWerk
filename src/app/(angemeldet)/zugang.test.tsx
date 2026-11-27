@@ -18,6 +18,7 @@ const h = vi.hoisted(() => ({
     throw new Error('NOT_FOUND')
   }),
   wohnungenLesen: vi.fn(),
+  mieterListeLesen: vi.fn(),
 }))
 
 vi.mock('server-only', () => ({}))
@@ -36,9 +37,13 @@ vi.mock('@/features/konto/auth.actions', () => ({ abmelden: vi.fn() }))
 vi.mock('@/features/wohnungen/wohnung.data', () => ({
   wohnungenLesen: h.wohnungenLesen,
 }))
+vi.mock('@/features/mieter/mieter.data', () => ({
+  mieterListeLesen: h.mieterListeLesen,
+}))
 
 import AngemeldetLayout from './layout'
 import KontoPage from './konto/page'
+import MieterSeite, { metadata as mieterMetadata } from './mieter/page'
 import WohnungenSeite from './wohnungen/page'
 import UnbekannteAdresse from './[...pfad]/page'
 import RahmenTestPage from './rahmen-test/page'
@@ -59,6 +64,7 @@ const SEITEN = [
   ['layout', () => AngemeldetLayout({ children: null })],
   ['account page', () => KontoPage()],
   ['apartments page', () => WohnungenSeite()],
+  ['tenants page', () => MieterSeite()],
   ['test page of the frame', () => RahmenTestPage()],
   // Shown in full, the catch-all answers "not found" - never a redirect.
   [
@@ -82,6 +88,7 @@ beforeEach(() => {
   h.auth.mfa.getAuthenticatorAssuranceLevel.mockReset()
   h.auth.mfa.listFactors.mockReset().mockResolvedValue({ data: { totp: [] }, error: null })
   h.wohnungenLesen.mockReset().mockResolvedValue([])
+  h.mieterListeLesen.mockReset().mockResolvedValue([])
   h.cookie = undefined
 })
 
@@ -138,6 +145,37 @@ describe('apartments page content', () => {
     await expect(WohnungenSeite()).rejects.toThrow('Wohnungen konnten nicht geladen werden.')
     expect(protokoll.mock.calls[0][1]).toEqual({ bereich: 'wohnungen', code: 'PGRST301' })
     expect(JSON.stringify(protokoll.mock.calls)).not.toMatch(/Musterstraße|Vertraulich/)
+    protokoll.mockRestore()
+  })
+})
+
+// PROJ-5 T10: /mieter shows the tenant list instead of the catch-all.
+describe('tenants page content', () => {
+  it('keeps the tab title free of record data (AC-25)', () => {
+    expect(mieterMetadata.title).toBe('Mieter')
+  })
+
+  it('hands the own tenants to the list (AC-1 - AC-3, AC-19)', async () => {
+    sitzung()
+    const liste = [{ id: 'm1', nachname: 'Müller', vorname: null, telefon: null, email: null }]
+    h.mieterListeLesen.mockResolvedValue(liste)
+    const seite = (await MieterSeite()) as { props: { mieter: unknown } }
+    expect(seite.props.mieter).toBe(liste)
+  })
+
+  it('loads nothing for a visitor without session', async () => {
+    h.auth.getUser.mockResolvedValue({ data: { user: null }, error: null })
+    await expect(MieterSeite()).rejects.toThrow(/REDIRECT/)
+    expect(h.mieterListeLesen).not.toHaveBeenCalled()
+  })
+
+  it('passes a load error to the frame and logs only area and code (AC-26)', async () => {
+    sitzung()
+    const protokoll = vi.spyOn(console, 'error').mockImplementation(() => {})
+    h.mieterListeLesen.mockRejectedValue(new Error('Müller', { cause: { code: 'PGRST301', details: 'Thomas Vertraulich' } }))
+    await expect(MieterSeite()).rejects.toThrow('Mieter konnten nicht geladen werden.')
+    expect(protokoll.mock.calls[0][1]).toEqual({ bereich: 'mieter', code: 'PGRST301' })
+    expect(JSON.stringify(protokoll.mock.calls)).not.toMatch(/Müller|Vertraulich/)
     protokoll.mockRestore()
   })
 })

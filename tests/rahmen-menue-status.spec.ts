@@ -55,9 +55,11 @@ test('a click outside closes the menu without doing anything (AC-12)', async ({ 
 test('entries of features that are not built are greyed out (AC-7)', async ({ page }) => {
   await page.goto('/wohnungen')
   const ansicht = await menueOeffnen(page, 'Ansicht')
-  for (const name of ['Mieter', 'Mietverträge', 'Darlehen']) {
+  for (const name of ['Mietverträge', 'Darlehen']) {
     await expect(ansicht.getByRole('menuitem', { name, exact: true })).toHaveAttribute('aria-disabled', 'true')
   }
+  // Built with PROJ-5.
+  await expect(ansicht.getByRole('menuitem', { name: 'Mieter', exact: true })).not.toHaveAttribute('aria-disabled', 'true')
   await page.keyboard.press('Escape')
   const extras = await menueOeffnen(page, 'Extras')
   await expect(extras.getByRole('menuitem', { name: 'Export & Import…' })).toHaveAttribute('aria-disabled', 'true')

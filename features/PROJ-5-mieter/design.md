@@ -188,3 +188,19 @@ Tragend ist die **Tabelle `tenants`**, auf die PROJ-6 (Vertragspartei), PROJ-10 
 ## Offene Fragen
 
 - keine
+
+## Umsetzungsnotizen (`/build`, 2026-11-27)
+
+Abweichungen und Entscheidungen beim Bau – der Entwurf oben gilt unverändert.
+
+- **`feldId` bleibt bei den Wohnungen.** Nach `src/components/formular/feld-zeile.tsx` sind nur `FeldZeile` und `fehlerAttribute` gewandert; `feldId` (Präfix `wohnung-`) braucht nur PROJ-3, das Mieterdetail hat ein eigenes (`mieter-`). Einfacher als ein Präfix-Parameter, gleiche Wirkung.
+- **Ein weiterer Nutzer der Feldzeile:** PROJ-4 hatte inzwischen `register-abschreibungsplan.tsx` angelegt; dessen Import wurde in T3 mit umgestellt.
+- **`zugang.test.tsx` in T4 angepasst:** Der Test ersetzte `fehlerCode` über das alte Modul; jetzt bringt der Fehler den Code selbst mit (`cause.code`), geprüft wird die echte Funktion.
+- **`DatenFehler` und `istUuid`** stehen im Mieter-Datenmodul als eigene kleine Kopie, nicht gemeinsam: Serverseitige Feature-Module importieren sich nicht gegenseitig.
+- **Sortierung Telefon** Zeichen für Zeichen („0171…“ vor „089…“), nicht als Zahl; Name und E-Mail wie geplant deutsch mit natürlichen Zahlen.
+- **Fokus beim Neuanlegen** über `autoFocus` am Vornamen statt `setFocus` im Effekt (zuverlässiger beim ersten Rendern).
+- **„Neu laden“ nach Konflikt auf `/mieter/neu`** setzt das Formular zurück und ersetzt die Adresse durch `/mieter/<id>` (Lehre aus PROJ-3 BUG-11); auf einem bestehenden Mieter wie bei den Wohnungen `router.refresh()`.
+- **Löschen bei hängendem Mietvertrag** (Grundsatz AC-17) ist noch nicht gebaut: Es gibt noch keine Verträge. PROJ-6 legt den Verweis mit „Löschen verhindern“ an und bildet die Ablehnung in `mieterLoeschen` auf eine Meldung ab.
+- **Browser-Tests:** In `tests/rahmen-navigation.spec.ts` galt `/mieter` als unbekannte Adresse; an ihre Stelle treten `/mieter/gibt-es-nicht` und `/mietvertraege`. Die drei Rahmen-Specs liefen beim Build (51 + 15 Tests, alle grün nach der Umstellung); auf `/mieter` zeigte der Browser dabei die echte, leere Mieterliste.
+- **Rotproben** je Testdatei durch Verfälschen des Quellmoduls. Die Datenbankregeln selbst (Zugriffsregeln, Versionsprüfung in `save_tenant`) wurden dafür nicht im Dev-Projekt verfälscht; sie sind über beobachtbares Verhalten mit zwei QA-Konten belegt.
+- **Abschlussprüfung:** Lint (0 Fehler, 2 ältere Warnungen in PROJ-1), Typen, Struktur, Build grün; Tests 1.094/1.095 – der eine ist TD-2 (PROJ-4, Zeitgrenze unter Last), einzeln grün.

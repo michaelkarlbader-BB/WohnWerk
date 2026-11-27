@@ -21,14 +21,14 @@ function eintrag(liste: Menue[], menue: string, beschriftung: string): MenueEint
 }
 
 describe('Verzeichnis', () => {
-  it('lists the four areas in order and the state after PROJ-2', () => {
+  it('lists the four areas in order and the state after PROJ-5', () => {
     expect(BEREICHE.map((b) => b.beschriftung)).toEqual([
       'Wohnungen',
       'Mieter',
       'Mietverträge',
       'Darlehen',
     ])
-    expect(ZIELE.filter((z) => z.gebaut).map((z) => z.pfad)).toEqual(['/wohnungen', '/konto'])
+    expect(ZIELE.filter((z) => z.gebaut).map((z) => z.pfad)).toEqual(['/wohnungen', '/mieter', '/konto'])
     expect(zielZuKennung('export-import')).toMatchObject({ pfad: '/export-import', gebaut: false })
   })
 })
@@ -40,6 +40,7 @@ describe('aktivesZiel', () => {
     expect(aktivesZiel('/wohnungen/7c1e')?.kennung).toBe('wohnungen')
     expect(aktivesZiel('/wohnungen/7c1e?tab=afa#x')?.kennung).toBe('wohnungen')
     expect(aktivesZiel('/konto')?.kennung).toBe('konto')
+    expect(aktivesZiel('/mieter/7c1e')?.kennung).toBe('mieter') // PROJ-5
   })
 
   it('knows no area for unknown addresses and look-alikes (AC-10)', () => {
@@ -50,7 +51,7 @@ describe('aktivesZiel', () => {
   })
 
   it('treats the address of an area that is not built yet as unknown (EC-2)', () => {
-    expect(aktivesZiel('/mieter')).toBeNull()
+    expect(aktivesZiel('/mietvertraege')).toBeNull()
     expect(aktivesZiel('/export-import')).toBeNull()
   })
 })
@@ -106,7 +107,7 @@ describe('menues', () => {
   it('greys out destinations that are not built and keeps the others available (AC-7)', () => {
     const liste = menues({}, '/wohnungen')
     expect(eintrag(liste, 'Ansicht', 'Wohnungen').verfuegbar).toBe(true)
-    expect(eintrag(liste, 'Ansicht', 'Mieter').verfuegbar).toBe(false)
+    expect(eintrag(liste, 'Ansicht', 'Mieter').verfuegbar).toBe(true) // built with PROJ-5
     expect(eintrag(liste, 'Ansicht', 'Mietverträge').verfuegbar).toBe(false)
     expect(eintrag(liste, 'Ansicht', 'Darlehen').verfuegbar).toBe(false)
     expect(eintrag(liste, 'Extras', 'Export & Import…').verfuegbar).toBe(false)

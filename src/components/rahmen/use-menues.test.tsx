@@ -97,7 +97,7 @@ describe('useMenues', () => {
   it('does nothing for entries that are greyed out (AC-7)', () => {
     const { result } = aufbauen()
     act(() => {
-      result.current.ausfuehren(eintrag(result.current.menues, 'Ansicht', 'Mieter'))
+      result.current.ausfuehren(eintrag(result.current.menues, 'Ansicht', 'Mietverträge'))
       result.current.ausfuehren(eintrag(result.current.menues, 'Extras', 'Export & Import…'))
       result.current.ausfuehren(eintrag(result.current.menues, 'Datei', 'Neu…'))
     })

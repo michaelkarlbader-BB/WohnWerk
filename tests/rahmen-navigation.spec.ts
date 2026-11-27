@@ -81,7 +81,8 @@ test('a bookmarked address opens exactly that view in the frame (AC-8)', async (
   await expect(inhalt(page).getByRole('tab', { name: 'Allgemein' })).toBeVisible()
 })
 
-for (const adresse of ['/gibt-es-nicht', '/wohnungen/gibt-es-nicht', '/mieter', '/export-import']) {
+// '/mieter' is built since PROJ-5: a malformed tenant id and the next unbuilt area take its place.
+for (const adresse of ['/gibt-es-nicht', '/wohnungen/gibt-es-nicht', '/mieter/gibt-es-nicht', '/mietvertraege', '/export-import']) {
   test(`${adresse} shows "Diese Seite gibt es nicht." inside the frame (AC-10, EC-2, AC-36)`, async ({
     page,
   }) => {
@@ -100,8 +101,8 @@ for (const adresse of ['/gibt-es-nicht', '/wohnungen/gibt-es-nicht', '/mieter', 
 
 test('areas that are not built yet are visible, greyed out and not selectable (AC-7)', async ({ page }) => {
   await page.goto('/wohnungen')
-  await expect(bereichsliste(page).getByRole('link')).toHaveCount(1)
-  for (const name of ['Mieter', 'Mietverträge', 'Darlehen']) {
+  await expect(bereichsliste(page).getByRole('link')).toHaveCount(2) // Wohnungen and, since PROJ-5, Mieter
+  for (const name of ['Mietverträge', 'Darlehen']) {
     const eintrag = bereichsliste(page).getByText(name, { exact: true })
     await expect(eintrag).toBeVisible()
     await expect(eintrag).toHaveAttribute('aria-disabled', 'true')

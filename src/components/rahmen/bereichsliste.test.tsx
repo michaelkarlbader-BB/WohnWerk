@@ -46,8 +46,8 @@ describe('Bereichsliste', () => {
 
   it('shows areas that are not built greyed out and not selectable (AC-7)', () => {
     const liste = aufbauen()
-    expect(within(liste).getAllByRole('link')).toHaveLength(1)
-    for (const name of ['Mieter', 'Mietverträge', 'Darlehen']) {
+    expect(within(liste).getAllByRole('link').map((l) => l.textContent)).toEqual(['Wohnungen', 'Mieter']) // Mieter: PROJ-5
+    for (const name of ['Mietverträge', 'Darlehen']) {
       const eintrag = within(liste).getByText(name)
       expect(eintrag).toHaveAttribute('aria-disabled', 'true')
       expect(eintrag).not.toHaveAttribute('href')

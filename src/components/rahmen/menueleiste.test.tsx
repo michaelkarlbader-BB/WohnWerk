@@ -102,12 +102,14 @@ describe('Menueleiste', () => {
   it('greys out what is not built or not offered, and such entries do nothing (AC-7, AC-13)', () => {
     aufbauen()
     const ansicht = oeffnen('Ansicht')
-    for (const name of ['Mieter', 'Mietverträge', 'Darlehen', 'Aktualisieren']) {
+    for (const name of ['Mietverträge', 'Darlehen', 'Aktualisieren']) {
       expect(within(ansicht).getByRole('menuitem', { name })).toHaveAttribute('aria-disabled', 'true')
     }
     expect(within(ansicht).getByRole('menuitem', { name: 'Wohnungen' })).not.toHaveAttribute('aria-disabled')
 
-    fireEvent.click(within(ansicht).getByRole('menuitem', { name: 'Mieter' }))
+    expect(within(ansicht).getByRole('menuitem', { name: 'Mieter' })).not.toHaveAttribute('aria-disabled') // PROJ-5
+
+    fireEvent.click(within(ansicht).getByRole('menuitem', { name: 'Mietverträge' }))
     expect(h.push).not.toHaveBeenCalled()
     expect(screen.getByRole('menu')).toBeInTheDocument()
   })

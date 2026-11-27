@@ -139,7 +139,7 @@ test('the drawer opens from the left with the areas and all menu entries (AC-25)
   ])
 
   // Same rules for greyed-out entries (AC-7).
-  await expect(lade.getByRole('navigation', { name: 'Bereiche' }).getByRole('button', { name: 'Mieter' })).toBeDisabled()
+  await expect(lade.getByRole('navigation', { name: 'Bereiche' }).getByRole('button', { name: 'Mietverträge' })).toBeDisabled()
   // PROJ-3: "Neu…" is offered on the list; "Bearbeiten…" needs a selected apartment.
   await expect(lade.getByRole('region', { name: 'Datei' }).getByRole('button', { name: 'Neu…' })).toBeEnabled()
   await expect(lade.getByRole('region', { name: 'Bearbeiten' }).getByRole('button', { name: 'Bearbeiten…' })).toBeDisabled()
