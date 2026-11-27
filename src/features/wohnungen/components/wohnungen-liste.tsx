@@ -22,7 +22,8 @@ import {
   type Richtung,
   type Sortierspalte,
 } from '../wohnung.rules'
-import { Rueckfrage, loeschFrage } from './rueckfrage'
+import { Rueckfrage } from '@/components/formular/rueckfrage'
+import { loeschFrage } from './rueckfrage'
 
 const SPALTEN: readonly { spalte: Sortierspalte; titel: string; zahl?: boolean }[] = [
   { spalte: 'bezeichnung', titel: 'Bezeichnung' },

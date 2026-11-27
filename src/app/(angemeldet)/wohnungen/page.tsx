@@ -2,7 +2,8 @@ import type { Metadata } from 'next'
 import { tabTitel } from '@/components/rahmen/navigation.rules'
 import { seiteSchuetzen } from '@/features/konto/seite-schuetzen'
 import { WohnungenListe } from '@/features/wohnungen/components/wohnungen-liste'
-import { fehlerCode, wohnungenLesen } from '@/features/wohnungen/wohnung.data'
+import { wohnungenLesen } from '@/features/wohnungen/wohnung.data'
+import { fehlerCode } from '@/lib/fehler-code'
 import { heuteBerlin } from '@/features/wohnungen/wohnung.rules'
 
 // AC-35: the tab title is only the area's label, never a record value.

@@ -24,7 +24,7 @@ vi.mock('./wohnung.data', async (original) => {
   return { ...echt, wohnungSpeichern: h.speichern, wohnungLoeschen: h.loeschen }
 })
 
-import { DatenFehler, fehlerCode } from './wohnung.data'
+import { DatenFehler } from './wohnung.data'
 import { wohnungLoeschen, wohnungSpeichern } from './wohnung.actions'
 import { MELDUNG, leeresFormular, type WohnungFormular } from './wohnung.schema'
 
@@ -158,15 +158,6 @@ describe('wohnungSpeichern', () => {
     for (const wert of ['Geheimweg', 'Vertraulich', '999888', '18950000', '189.500']) {
       expect(alles).not.toContain(wert)
     }
-  })
-})
-
-describe('fehlerCode', () => {
-  it('keeps database codes and error names, never messages', () => {
-    expect(fehlerCode(new DatenFehler('x', { code: 'PGRST116' }))).toBe('PGRST116')
-    expect(fehlerCode(new DatenFehler('x', { code: 'Geheimweg 7' }))).toBe('DatenFehler')
-    expect(fehlerCode(new TypeError('Geheimweg 7'))).toBe('TypeError')
-    expect(fehlerCode('Geheimweg 7')).toBe('unbekannt')
   })
 })
 

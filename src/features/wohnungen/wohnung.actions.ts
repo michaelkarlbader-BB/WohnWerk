@@ -8,6 +8,7 @@ import { revalidatePath } from 'next/cache'
 import { cookies } from 'next/headers'
 import { AKTIVITAET_COOKIE } from '@/features/konto/konto.rules'
 import { zugangPruefen } from '@/features/konto/zugang'
+import { fehlerCode } from '@/lib/fehler-code'
 import { createClient } from '@/lib/supabase/server'
 import * as daten from './wohnung.data'
 import { heuteBerlin } from './wohnung.rules'
@@ -89,7 +90,7 @@ export async function wohnungSpeichern(auftrag: unknown): Promise<SpeichernErgeb
       eingabe: geprueft.data,
     })
   } catch (fehler) {
-    await protokollieren('Speichern', id, daten.fehlerCode(fehler))
+    await protokollieren('Speichern', id, fehlerCode(fehler))
     return { ok: false, code: 'dienst_nicht_erreichbar' }
   }
 
@@ -111,7 +112,7 @@ export async function wohnungLoeschen(id: unknown): Promise<LoeschenErgebnis> {
   try {
     await daten.wohnungLoeschen(id)
   } catch (fehler) {
-    await protokollieren('Löschen', id, daten.fehlerCode(fehler))
+    await protokollieren('Löschen', id, fehlerCode(fehler))
     return { ok: false, code: 'dienst_nicht_erreichbar' }
   }
   revalidatePath('/wohnungen')

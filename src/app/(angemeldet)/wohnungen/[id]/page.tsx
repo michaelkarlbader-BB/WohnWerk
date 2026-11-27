@@ -4,7 +4,8 @@ import { cache } from 'react'
 import { tabTitel } from '@/components/rahmen/navigation.rules'
 import { seiteSchuetzen } from '@/features/konto/seite-schuetzen'
 import { WohnungDetail } from '@/features/wohnungen/components/wohnung-detail'
-import { fehlerCode, istUuid, wohnungLesen } from '@/features/wohnungen/wohnung.data'
+import { istUuid, wohnungLesen } from '@/features/wohnungen/wohnung.data'
+import { fehlerCode } from '@/lib/fehler-code'
 import { heuteBerlin } from '@/features/wohnungen/wohnung.rules'
 
 type Props = { params: Promise<{ id: string }> }

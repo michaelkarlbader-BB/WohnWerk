@@ -18,7 +18,8 @@ import { RegisterEigentum } from './register-eigentum'
 import { RegisterHausgeld } from './register-hausgeld'
 import { RegisterKaufAfa } from './register-kauf-afa'
 import { RegisterWeg } from './register-weg'
-import { Rueckfrage, loeschFrage } from './rueckfrage'
+import { Rueckfrage } from '@/components/formular/rueckfrage'
+import { loeschFrage } from './rueckfrage'
 
 // ---- Tabs and which fields live on them ---------------------------------------------------
 

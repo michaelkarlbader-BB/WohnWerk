@@ -6,47 +6,14 @@
 import type { ComponentProps, ReactNode } from 'react'
 import { useController, useFormContext, type FieldPath } from 'react-hook-form'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import type { WohnungFormular } from '../wohnung.schema'
 import { BetragFeld } from './betrag-feld'
+import { FeldZeile, fehlerAttribute } from '@/components/formular/feld-zeile'
 
 type Name = FieldPath<WohnungFormular>
 
 export const feldId = (name: string) => `wohnung-${name.replaceAll('.', '-')}`
-
-type FeldZeileProps = {
-  id: string
-  label: string
-  pflicht?: boolean
-  fehler?: string
-  hinweis?: ReactNode
-  children: ReactNode
-}
-
-/** Label, field and error message; the field gets `id`, `aria-invalid` and `aria-describedby` from the caller. */
-export function FeldZeile({ id, label, pflicht, fehler, hinweis, children }: FeldZeileProps) {
-  return (
-    <div className="grid gap-1 md:grid-cols-[13rem_1fr] md:items-center">
-      <Label htmlFor={id}>
-        {label}
-        {pflicht && <span aria-hidden="true"> *</span>}
-      </Label>
-      <div className="min-w-0">{children}</div>
-      {hinweis && <p className="text-muted-foreground md:col-start-2">{hinweis}</p>}
-      {fehler && (
-        <p id={`${id}-fehler`} className="text-destructive md:col-start-2">
-          {fehler}
-        </p>
-      )}
-    </div>
-  )
-}
-
-/** aria attributes for a field with an optional error. */
-export function fehlerAttribute(id: string, fehler: string | undefined) {
-  return fehler ? { 'aria-invalid': true as const, 'aria-describedby': `${id}-fehler` } : {}
-}
 
 type TextFeldProps = {
   name: Name

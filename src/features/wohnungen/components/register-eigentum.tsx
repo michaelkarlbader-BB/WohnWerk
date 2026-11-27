@@ -10,8 +10,10 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { prozentText } from '../wohnung.rules'
 import { dezimalLesen, miteigentuemerSchema, type MiteigentuemerFormular, type WohnungFormular } from '../wohnung.schema'
 import { BetragFeld } from './betrag-feld'
-import { FeldZeile, ZahlFeld, fehlerAttribute, feldId } from './formular-feld'
-import { EintragDialog, Rueckfrage } from './rueckfrage'
+import { FeldZeile, fehlerAttribute } from '@/components/formular/feld-zeile'
+import { Rueckfrage } from '@/components/formular/rueckfrage'
+import { ZahlFeld, feldId } from './formular-feld'
+import { EintragDialog } from './rueckfrage'
 
 type Bearbeitung = { index: number | null; werte: MiteigentuemerFormular; fehler: Record<string, string> }
 

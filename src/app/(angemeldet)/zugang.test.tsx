@@ -35,7 +35,6 @@ vi.mock('@/features/konto/konto.data', () => ({
 vi.mock('@/features/konto/auth.actions', () => ({ abmelden: vi.fn() }))
 vi.mock('@/features/wohnungen/wohnung.data', () => ({
   wohnungenLesen: h.wohnungenLesen,
-  fehlerCode: () => 'PGRST301',
 }))
 
 import AngemeldetLayout from './layout'
@@ -135,7 +134,7 @@ describe('apartments page content', () => {
   it('passes a load error to the frame and logs only area and code (AC-36)', async () => {
     sitzung()
     const protokoll = vi.spyOn(console, 'error').mockImplementation(() => {})
-    h.wohnungenLesen.mockRejectedValue(new Error('Musterstraße 5', { cause: { details: 'Frau Vertraulich' } }))
+    h.wohnungenLesen.mockRejectedValue(new Error('Musterstraße 5', { cause: { code: 'PGRST301', details: 'Frau Vertraulich' } }))
     await expect(WohnungenSeite()).rejects.toThrow('Wohnungen konnten nicht geladen werden.')
     expect(protokoll.mock.calls[0][1]).toEqual({ bereich: 'wohnungen', code: 'PGRST301' })
     expect(JSON.stringify(protokoll.mock.calls)).not.toMatch(/Musterstraße|Vertraulich/)

@@ -7,7 +7,8 @@ import { Label } from '@/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { AFA_MODELLE, euroText } from '../wohnung.rules'
 import { bemessungAusFormular, type WohnungFormular } from '../wohnung.schema'
-import { DatumFeld, FeldZeile, TextFeld, ZahlFeld, feldId } from './formular-feld'
+import { FeldZeile } from '@/components/formular/feld-zeile'
+import { DatumFeld, TextFeld, ZahlFeld, feldId } from './formular-feld'
 
 function GrundanteilArt() {
   const { control } = useFormContext<WohnungFormular>()

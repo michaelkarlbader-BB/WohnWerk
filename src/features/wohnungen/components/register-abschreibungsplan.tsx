@@ -17,7 +17,8 @@ import { planEingabeAusFormular } from '../abschreibung.schema'
 import { AFA_MODELLE, datumText, euroText, flaecheText, type Erwerbsart } from '../wohnung.rules'
 import { dezimalLesen, geltendeFelder, type WohnungFormular } from '../wohnung.schema'
 import { AbschreibungsplanTabelle } from './abschreibungsplan-tabelle'
-import { DatumFeld, FeldZeile, TextFeld, ZahlFeld, feldId } from './formular-feld'
+import { FeldZeile } from '@/components/formular/feld-zeile'
+import { DatumFeld, TextFeld, ZahlFeld, feldId } from './formular-feld'
 
 const ERWERBSARTEN: readonly [Erwerbsart, string][] = [
   ['kauf', 'Kauf'],

@@ -18,8 +18,9 @@ import {
   type WohnungFormular,
 } from '../wohnung.schema'
 import { BetragFeld } from './betrag-feld'
-import { FeldZeile, fehlerAttribute } from './formular-feld'
-import { EintragDialog, Rueckfrage } from './rueckfrage'
+import { FeldZeile, fehlerAttribute } from '@/components/formular/feld-zeile'
+import { Rueckfrage } from '@/components/formular/rueckfrage'
+import { EintragDialog } from './rueckfrage'
 
 type Bearbeitung<T> = { index: number | null; werte: T; fehler: Record<string, string> }
 
