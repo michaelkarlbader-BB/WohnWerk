@@ -297,3 +297,13 @@ fremder oder nicht existierender Vertrag.
 ## Offene Fragen
 
 - keine
+
+## Umsetzungsnotizen (`/build`, 2026-11-27)
+
+- **Migration** `20261127130000_mietvertraege.sql` ist im Dev-Projekt eingespielt. Die Meldung zur Überschneidung baut die Hilfsfunktion `private.mietvertrag_ueberschneidung` (Aufrufer-Rechte). `save_lease` ruft sie vor dem Schreiben auf und nach einem Wettlauf an der Sperre (SQLSTATE 23P01) noch einmal.
+- **Probe der Kontolöschung** (zurückgerollte Transaktion im Dev-Projekt, 2026-11-27): Ein Löschversuch auf Wohnung bzw. Mieter mit Vertrag wird abgelehnt (`foreign_key_violation`). `DELETE` auf `auth.users` hinterlässt danach in `leases`, `lease_rent_items`, `lease_tenants`, `apartments` und `tenants` je 0 Zeilen dieses Kontos. Die Prüfung am Ende der Anweisung blockiert die Kontolöschung also nicht; die Abhilfe in `delete_own_account` ist nicht nötig.
+- **Löschschutz:** `wohnungLoeschen` und `mieterLoeschen` (Datenmodule) liefern jetzt `'geloescht' | 'hat_vertraege'` statt `void`. Die Ablehnung ist erwartet und wird nicht protokolliert.
+- **Formular:** Alle drei Registerkarten bleiben eingehängt (`forceMount`, inaktive ausgeblendet), damit der Fokus jedes fehlerhafte Feld erreicht. Die Kopfzeile zeigt den Status in Klammern („WE 03 – Müller, Thomas (aktiv)“).
+- **Ausgangsmonat:** Angenommen wird „M.JJJJ“ oder „MM.JJJJ“ mit den Jahren 1900–2200.
+- **Kleine Ergänzungen ohne AC** (nur Hinweistexte): Mieterauswahl „Neue Mieter legst du im Bereich „Mieter“ an.“ (aus AC-11); Vertragsliste „Keine laufenden Mietverträge – beendete zeigt „Beendete anzeigen“.“, wenn nur beendete existieren; Mieterliste sinngemäß dasselbe für Ehemalige; Registerkarte Miete „Keine Zuschläge“. In der Mieterliste steht „ehemalig“ in der Spalte „Wohnung“.
+- **Parallelbau:** Worktree-Isolation funktioniert in dieser Umgebung nicht. Die `[P]`-Aufgaben liefen deshalb als Subagenten im selben Arbeitsbaum auf getrennten Dateien.
