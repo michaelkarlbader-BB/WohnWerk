@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { RahmenKontext, useRahmenZustand } from '@/components/rahmen/rahmen-kontext'
 import { Statusleiste } from '@/components/rahmen/statusleiste'
@@ -92,11 +93,11 @@ function Sonde() {
   )
 }
 
-function aufbauen(w: Wohnung | null = wohnung()) {
+function aufbauen(w: Wohnung | null = wohnung(), vertraege?: ReactNode) {
   return render(
     <RahmenKontext abmelden={async () => {}}>
       <Werkzeugleiste />
-      <WohnungDetail wohnung={w} stichtag="2026-11-22" />
+      <WohnungDetail wohnung={w} stichtag="2026-11-22" vertraege={vertraege} />
       <Statusleiste nutzer="test@example.com" />
       <Sonde />
     </RahmenKontext>
@@ -370,6 +371,64 @@ describe('WohnungDetail', () => {
     expect(knopf('Neu')).toBeEnabled()
     expect(knopf('Löschen')).toBeDisabled()
     expect(knopf('Aktualisieren')).toBeDisabled()
+  })
+})
+
+describe('WohnungDetail with lease contracts (PROJ-6)', () => {
+  const inhalt = <p>Inhalt der Verträge</p>
+
+  it('shows the tab "Verträge" as the last tab with the content handed in (AC-28)', () => {
+    aufbauen(wohnung(), inhalt)
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual([
+      'Allgemein',
+      'WEG',
+      'Kauf & AfA',
+      'Eigentum',
+      'Hausgeld',
+      'Abschreibungsplan',
+      'Verträge',
+    ])
+    expect(screen.queryByText('Inhalt der Verträge')).not.toBeInTheDocument()
+    tabOeffnen('Verträge')
+    expect(tab('Verträge')).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tabpanel')).toHaveTextContent('Inhalt der Verträge')
+    // The panel holds no fields of the apartment: it is not part of the form.
+    expect(screen.getByRole('form', { name: 'WE 03 – Musterstraße 5' })).not.toContainElement(screen.getByText('Inhalt der Verträge'))
+  })
+
+  it('keeps unsaved inputs when switching to "Verträge" and back (AC-28)', () => {
+    aufbauen(wohnung(), inhalt)
+    fireEvent.change(feld(/^Lage\/Etage/), { target: { value: '4. OG' } })
+    tabOeffnen('Verträge')
+    tabOeffnen('Allgemein')
+    expect(feld(/^Lage\/Etage/).value).toBe('4. OG')
+    expect(screen.getByTestId('sonde')).toHaveTextContent('ungespeichert')
+  })
+
+  it('has no tab "Verträge" without content, e.g. for a new apartment (AC-28)', () => {
+    aufbauen(null)
+    expect(screen.getAllByRole('tab')).toHaveLength(6)
+    expect(screen.queryByRole('tab', { name: 'Verträge' })).not.toBeInTheDocument()
+  })
+
+  it('refuses to delete an apartment with contracts and leaves the detail unchanged (AC-29)', async () => {
+    h.loeschen.mockResolvedValue({ ok: false, code: 'hat_vertraege' })
+    aufbauen(wohnung(), inhalt)
+    fireEvent.change(feld(/^Lage\/Etage/), { target: { value: '4. OG' } })
+    fireEvent.click(knopf('Löschen'))
+    await act(async () => fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Löschen' })))
+    expect(h.loeschen).toHaveBeenCalledWith(ID)
+    const meldung = screen.getByRole('alertdialog')
+    expect(within(meldung).getByText(
+      'Die Wohnung hat Mietverträge und kann nicht gelöscht werden. Verkaufte Wohnungen bitte als verkauft markieren.'
+    )).toBeInTheDocument()
+    fireEvent.click(within(meldung).getByRole('button', { name: 'OK' }))
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(h.push).not.toHaveBeenCalled()
+    expect(status()).not.toHaveTextContent('Wohnung gelöscht.')
+    expect(screen.getByRole('heading', { name: 'WE 03 – Musterstraße 5' })).toBeInTheDocument()
+    expect(feld(/^Lage\/Etage/).value).toBe('4. OG')
+    expect(screen.getByTestId('sonde')).toHaveTextContent('ungespeichert | WE 03 – Musterstraße 5')
   })
 })
 

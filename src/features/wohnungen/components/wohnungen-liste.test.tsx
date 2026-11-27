@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { RahmenKontext } from '@/components/rahmen/rahmen-kontext'
 import { Statusleiste } from '@/components/rahmen/statusleiste'
 import { Werkzeugleiste } from '@/components/rahmen/werkzeugleiste'
-import type { ListenWohnung } from '../wohnung.rules'
+import type { ListenVertrag, ListenWohnung } from '../wohnung.rules'
 
 const h = vi.hoisted(() => ({
   push: vi.fn(),
@@ -50,11 +50,11 @@ const BESTAND = [
   wohnung({ id: 'd', bezeichnung: 'WE 3', verkaufsdatum: '2027-03-31' }),
 ]
 
-function aufbauen(wohnungen: ListenWohnung[] = BESTAND) {
+function aufbauen(wohnungen: ListenWohnung[] = BESTAND, vertraege?: Record<string, ListenVertrag>) {
   return render(
     <RahmenKontext abmelden={async () => {}}>
       <Werkzeugleiste />
-      <WohnungenListe wohnungen={wohnungen} stichtag={STICHTAG} />
+      <WohnungenListe wohnungen={wohnungen} stichtag={STICHTAG} vertraege={vertraege} />
       <Statusleiste nutzer="test@example.com" />
     </RahmenKontext>
   )
@@ -86,6 +86,8 @@ describe('WohnungenListe', () => {
       'Anschrift',
       'Wohnfläche',
       'Hausgeld/Monat',
+      'Mieter',
+      'Gesamtmiete/Monat',
       'Hinweis',
     ])
     expect(namen()).toEqual(['WE 2', 'WE 3', 'WE 10'])
@@ -94,6 +96,8 @@ describe('WohnungenListe', () => {
       'Bahnhofstraße 3, 12345 Musterstadt',
       '40 m²',
       '310,00 €',
+      '–',
+      '–',
       '',
     ])
   })
@@ -113,7 +117,7 @@ describe('WohnungenListe', () => {
     aufbauen()
     const zelle = within(zeilen()[0]).getAllByRole('cell')
     expect(zelle[3].textContent).toBe('–')
-    expect(zelle[4].textContent).toBe('Angaben unvollständig')
+    expect(zelle[6].textContent).toBe('Angaben unvollständig')
   })
 
   it('gives "Verkaufte anzeigen" a 44 px row on the phone that switches it (BUG-5, PROJ-2 AC-26)', () => {
@@ -133,7 +137,7 @@ describe('WohnungenListe', () => {
     fireEvent.click(screen.getByRole('switch', { name: 'Verkaufte anzeigen' }))
     const verkauft = zeilen().find((z) => z.textContent?.startsWith('WE 1M'))!
     expect(verkauft).toHaveClass('text-muted-foreground')
-    expect(within(verkauft).getAllByRole('cell')[4].textContent).toBe('verkauft')
+    expect(within(verkauft).getAllByRole('cell')[6].textContent).toBe('verkauft')
   })
 
   it('reports the number of shown apartments to the status bar (AC-4)', () => {
@@ -216,5 +220,63 @@ describe('WohnungenListe', () => {
     fireEvent.click(knopf('Löschen'))
     await act(async () => fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Löschen' })))
     expect(screen.getByRole('alertdialog')).toHaveTextContent('Löschen hat nicht geklappt. Bitte versuche es erneut.')
+  })
+
+  describe('with leases (PROJ-6)', () => {
+    const VERTRAEGE: Record<string, ListenVertrag> = {
+      a: { mieter: 'Müller, Thomas; Müller, Anna', gesamtmieteCent: 123456 },
+      d: { mieter: 'Ahrens, Jan', gesamtmieteCent: 85000 },
+    }
+
+    it('shows tenants and total rent of the active lease, "–" without (AC-27)', () => {
+      aufbauen(BESTAND, VERTRAEGE)
+      const zellen = (i: number) => within(zeilen()[i]).getAllByRole('cell').map((c) => c.textContent)
+      expect(namen()).toEqual(['WE 2', 'WE 3', 'WE 10'])
+      expect(zellen(2).slice(4, 6)).toEqual(['Müller, Thomas; Müller, Anna', '1.234,56 €'])
+      expect(zellen(1).slice(4, 6)).toEqual(['Ahrens, Jan', '850,00 €'])
+      expect(zellen(0).slice(4, 6)).toEqual(['–', '–'])
+    })
+
+    it('sorts by tenants and by total rent with empty values at the end (AC-27)', () => {
+      aufbauen(BESTAND, VERTRAEGE)
+      fireEvent.click(screen.getByRole('button', { name: 'Mieter' }))
+      expect(namen()).toEqual(['WE 3', 'WE 10', 'WE 2'])
+      fireEvent.click(screen.getByRole('button', { name: /Mieter/ }))
+      expect(namen()).toEqual(['WE 10', 'WE 3', 'WE 2'])
+      fireEvent.click(screen.getByRole('button', { name: 'Gesamtmiete/Monat' }))
+      expect(namen()).toEqual(['WE 3', 'WE 10', 'WE 2'])
+      fireEvent.click(screen.getByRole('button', { name: /Gesamtmiete\/Monat/ }))
+      expect(namen()).toEqual(['WE 10', 'WE 3', 'WE 2'])
+    })
+
+    it('shows the tenants on the phone card when there are any (AC-27)', () => {
+      aufbauen(BESTAND, VERTRAEGE)
+      const karten = within(screen.getByRole('list', { name: 'Wohnungen' })).getAllByRole('button')
+      expect(karten.map((k) => k.textContent)).toEqual([
+        'WE 2Allee 1, 12345 MusterstadtAngaben unvollständig',
+        'WE 3Musterstraße 5, 12345 MusterstadtAhrens, Jan',
+        'WE 10Bahnhofstraße 3, 12345 MusterstadtMüller, Thomas; Müller, Anna',
+      ])
+    })
+
+    it('refuses to delete an apartment with leases and changes nothing (AC-29)', async () => {
+      h.loeschen.mockResolvedValue({ ok: false, code: 'hat_vertraege' })
+      aufbauen(BESTAND, VERTRAEGE)
+      fireEvent.click(zeilen()[2])
+      fireEvent.click(knopf('Löschen'))
+      await act(async () => fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Löschen' })))
+      expect(h.loeschen).toHaveBeenCalledWith('a')
+      const meldung = screen.getByRole('alertdialog')
+      expect(meldung).toHaveTextContent(
+        'Die Wohnung hat Mietverträge und kann nicht gelöscht werden. Verkaufte Wohnungen bitte als verkauft markieren.'
+      )
+      expect(meldung).not.toHaveTextContent('Löschen hat nicht geklappt')
+      expect(h.refresh).not.toHaveBeenCalled()
+      expect(screen.queryByText('Wohnung gelöscht.')).not.toBeInTheDocument()
+      fireEvent.click(within(meldung).getByRole('button', { name: 'OK' }))
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+      expect(namen()).toEqual(['WE 2', 'WE 3', 'WE 10'])
+      expect(zeilen()[2]).toHaveAttribute('aria-selected', 'true')
+    })
   })
 })

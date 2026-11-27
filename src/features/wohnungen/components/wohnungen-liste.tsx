@@ -16,6 +16,7 @@ import {
   listeSortieren,
   listenZeile,
   sichtbareZeilen,
+  type ListenVertrag,
   type ListenWohnung,
   type ListenZeile,
   type Richtung,
@@ -30,19 +31,27 @@ const SPALTEN: readonly { spalte: Sortierspalte; titel: string; zahl?: boolean }
   { spalte: 'anschrift', titel: 'Anschrift' },
   { spalte: 'wohnflaeche', titel: 'Wohnfläche', zahl: true },
   { spalte: 'hausgeld', titel: 'Hausgeld/Monat', zahl: true },
+  { spalte: 'mieter', titel: 'Mieter' },
+  { spalte: 'gesamtmiete', titel: 'Gesamtmiete/Monat', zahl: true },
   { spalte: 'hinweis', titel: 'Hinweis' },
 ]
 
 const detailPfad = (id: string) => `/wohnungen/${id}`
 
+/** PROJ-6 AC-29. */
+const MELDUNG_HAT_VERTRAEGE =
+  'Die Wohnung hat Mietverträge und kann nicht gelöscht werden. Verkaufte Wohnungen bitte als verkauft markieren.'
+
 type WohnungenListeProps = {
   wohnungen: ListenWohnung[]
   /** Today in Europe/Berlin, from the server. */
   stichtag: string
+  /** PROJ-6 AC-27: active lease per apartment id, supplied by the route; missing = "–". */
+  vertraege?: Record<string, ListenVertrag>
 }
 
 /** List of the area "Wohnungen" (AC-1 – AC-6, AC-31). */
-export function WohnungenListe({ wohnungen, stichtag }: WohnungenListeProps) {
+export function WohnungenListe({ wohnungen, stichtag, vertraege }: WohnungenListeProps) {
   const router = useRouter()
   const { navigieren, bestaetigen } = useRahmen()
   const [sortierung, setSortierung] = useState<{ spalte: Sortierspalte; richtung: Richtung }>({
@@ -53,13 +62,14 @@ export function WohnungenListe({ wohnungen, stichtag }: WohnungenListeProps) {
   const [markiert, setMarkiert] = useState<string | null>(null)
   const [loeschenOffen, setLoeschenOffen] = useState(false)
   const [fehlerOffen, setFehlerOffen] = useState(false)
+  const [hatVertraegeOffen, setHatVertraegeOffen] = useState(false)
   const [aktualisiert, aktualisieren] = useTransition()
   useRahmenLaden(aktualisiert)
 
   const zeilen = useMemo(() => {
-    const alle = wohnungen.map((w) => listenZeile(w, stichtag))
+    const alle = wohnungen.map((w) => listenZeile(w, stichtag, vertraege?.[w.id]))
     return listeSortieren(sichtbareZeilen(alle, verkaufteAnzeigen), sortierung.spalte, sortierung.richtung)
-  }, [wohnungen, stichtag, verkaufteAnzeigen, sortierung])
+  }, [wohnungen, stichtag, vertraege, verkaufteAnzeigen, sortierung])
 
   // A selection that is no longer shown (hidden as sold, deleted elsewhere) does not count.
   const auswahl = zeilen.find((z) => z.id === markiert) ?? null
@@ -73,6 +83,9 @@ export function WohnungenListe({ wohnungen, stichtag }: WohnungenListeProps) {
       aktualisieren(() => router.refresh())
     } else if (ergebnis.code === 'nicht_angemeldet') {
       router.push('/anmelden?weiter=%2Fwohnungen')
+    } else if (ergebnis.code === 'hat_vertraege') {
+      // AC-29: refused, nothing changed - no reload, the row stays.
+      setHatVertraegeOffen(true)
     } else {
       setFehlerOffen(true)
     }
@@ -114,6 +127,16 @@ export function WohnungenListe({ wohnungen, stichtag }: WohnungenListeProps) {
         onAbbrechen={() => setFehlerOffen(false)}
       >
         <p>Löschen hat nicht geklappt. Bitte versuche es erneut.</p>
+      </Rueckfrage>
+      <Rueckfrage
+        offen={hatVertraegeOffen}
+        titel="Wohnung löschen"
+        bestaetigen="OK"
+        abbrechen={null}
+        onBestaetigen={() => setHatVertraegeOffen(false)}
+        onAbbrechen={() => setHatVertraegeOffen(false)}
+      >
+        <p>{MELDUNG_HAT_VERTRAEGE}</p>
       </Rueckfrage>
     </>
   )
@@ -206,6 +229,8 @@ export function WohnungenListe({ wohnungen, stichtag }: WohnungenListeProps) {
                       <td>{anschriftText(z)}</td>
                       <td className="zahl">{flaecheText(z.wohnflaecheHundertstel)}</td>
                       <td className="zahl">{euroText(z.aktuellesHausgeldCent)}</td>
+                      <td>{z.mieter ?? '–'}</td>
+                      <td className="zahl">{euroText(z.gesamtmieteCent)}</td>
                       <td>{z.hinweis}</td>
                     </tr>
                   )
@@ -228,6 +253,7 @@ export function WohnungenListe({ wohnungen, stichtag }: WohnungenListeProps) {
                 >
                   <span className="block font-bold">{z.bezeichnung}</span>
                   <span className="block">{anschriftText(z)}</span>
+                  {z.mieter && <span className="block">{z.mieter}</span>}
                   {z.hinweis && <span className="block text-muted-foreground">{z.hinweis}</span>}
                 </button>
               </li>

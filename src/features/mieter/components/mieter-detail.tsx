@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import { mieterLoeschen, mieterSpeichern, type SpeichernErgebnis } from '../mieter.actions'
 import { ANREDEN, anzeigeName, loeschFrage, type Mieter, type MieterEingabe } from '../mieter.rules'
@@ -27,6 +28,7 @@ const FELDER: readonly Feld[] = ['anrede', 'vorname', 'nachname', 'telefon', 'em
 
 export const HINWEIS_NOTIZ = 'Bitte keine Angaben zu Gesundheit, Religion oder anderen sensiblen Themen.'
 const MELDUNG_SPEICHERN = 'Speichern hat nicht geklappt. Bitte versuche es erneut.'
+export const MELDUNG_HAT_VERTRAEGE = 'Der Mieter ist einem Mietvertrag zugeordnet und kann nicht gelöscht werden.'
 
 // ---- Fields ---------------------------------------------------------------------------------
 
@@ -120,10 +122,22 @@ function NotizFeld() {
 
 // ---- Detail ---------------------------------------------------------------------------------
 
-type Dialog = 'loeschen' | 'konflikt' | 'fehler' | 'loeschenFehler' | 'neuLaden' | 'dublette' | null
+type Dialog = 'loeschen' | 'konflikt' | 'fehler' | 'loeschenFehler' | 'hatVertraege' | 'neuLaden' | 'dublette' | null
 
-/** Detail of one tenant; also the form for a new one (AC-6 – AC-12, AC-17, AC-18, AC-24). */
-export function MieterDetail({ mieter }: { mieter: Mieter | null }) {
+type Register = 'kontaktdaten' | 'vertraege'
+
+type MieterDetailProps = {
+  /** The stored tenant; null for a new one (`/mieter/neu`). */
+  mieter: Mieter | null
+  /**
+   * Content of the tab "Verträge", put together by the route (PROJ-6 AC-31). Only given for a stored
+   * tenant; with it the detail gets the tabs "Kontaktdaten" · "Verträge", without it it is the plain form.
+   */
+  vertraege?: ReactNode
+}
+
+/** Detail of one tenant; also the form for a new one (AC-6 – AC-12, AC-17, AC-18, AC-24; PROJ-6 AC-31, AC-32). */
+export function MieterDetail({ mieter, vertraege }: MieterDetailProps) {
   const router = useRouter()
   const { bestaetigen, navigieren, ladenBeginnen } = useRahmen()
 
@@ -135,6 +149,7 @@ export function MieterDetail({ mieter }: { mieter: Mieter | null }) {
   const [gespeichert, setGespeichert] = useState<Pick<MieterEingabe, 'vorname' | 'nachname'> | null>(
     mieter ? { vorname: mieter.vorname, nachname: mieter.nachname } : null,
   )
+  const [register, setRegister] = useState<Register>('kontaktdaten')
   const [dialog, setDialog] = useState<Dialog>(null)
   const [dublette, setDublette] = useState('')
   const [weg, setWeg] = useState(false)
@@ -160,12 +175,15 @@ export function MieterDetail({ mieter }: { mieter: Mieter | null }) {
   }, [mieter, form])
 
   const kopf = gespeichert ? anzeigeName(gespeichert) : 'Neuer Mieter'
+  const mitVertraegen = vertraege != null
   const zurAnmeldung = () =>
     router.push(`/anmelden?weiter=${encodeURIComponent(neu ? '/mieter/neu' : `/mieter/${id}`)}`)
 
   function zumErstenFehler(felder: readonly string[]) {
     const erstes = FELDER.find((f) => felder.includes(f))
-    if (erstes) setTimeout(() => form.setFocus(erstes))
+    if (!erstes) return
+    setRegister('kontaktdaten') // all fields live there
+    setTimeout(() => form.setFocus(erstes))
   }
 
   async function absenden(dubletteOk: boolean) {
@@ -245,6 +263,8 @@ export function MieterDetail({ mieter }: { mieter: Mieter | null }) {
         router.push('/mieter') // deliberately without the "unsaved" question: the tenant is gone
       } else if (ergebnis.code === 'nicht_angemeldet') {
         zurAnmeldung()
+      } else if (ergebnis.code === 'hat_vertraege') {
+        setDialog('hatVertraege') // PROJ-6 AC-32: the database refuses; the detail stays as it is
       } else {
         setDialog('loeschenFehler')
       }
@@ -271,6 +291,7 @@ export function MieterDetail({ mieter }: { mieter: Mieter | null }) {
       neu: { ausfuehren: () => navigieren('/mieter/neu'), verfuegbar: true },
       bearbeiten: {
         ausfuehren: () => {
+          setRegister('kontaktdaten')
           setTimeout(() => form.setFocus('vorname'))
         },
         verfuegbar: !weg,
@@ -287,48 +308,81 @@ export function MieterDetail({ mieter }: { mieter: Mieter | null }) {
 
   if (weg) return <NichtGefunden />
 
+  const felder = (
+    <>
+      <GroupBox title="Person">
+        <div className="grid gap-2">
+          <AnredeFeld />
+          {/* A new tenant starts in the first name (the order of the form). */}
+          <TextFeld name="vorname" label="Vorname" maxLength={50} autoFocus={mieter === null} />
+          <TextFeld name="nachname" label="Nachname" pflicht maxLength={50} />
+        </div>
+      </GroupBox>
+      <GroupBox title="Kontakt">
+        <div className="grid gap-2">
+          <TextFeld name="telefon" label="Telefon" type="tel" inputMode="tel" maxLength={30} />
+          <TextFeld name="email" label="E-Mail" type="email" inputMode="email" maxLength={254} />
+        </div>
+      </GroupBox>
+      <GroupBox title="Weitere Anschrift">
+        <div className="grid gap-2">
+          <p className="text-muted-foreground">z. B. neue Anschrift nach dem Auszug – ganz ausfüllen oder leer lassen.</p>
+          <TextFeld name="strasse" label="Straße und Hausnummer" maxLength={100} />
+          <TextFeld name="plz" label="PLZ" maxLength={10} className="md:max-w-32" />
+          <TextFeld name="ort" label="Ort" maxLength={60} />
+        </div>
+      </GroupBox>
+      <GroupBox title="Notiz">
+        <NotizFeld />
+      </GroupBox>
+    </>
+  )
+
+  const formular = (
+    // method="post": submitted before hydration, the inputs go into the body, never into the address (AC-25).
+    <form method="post" noValidate onSubmit={speichern} className="grid gap-3 p-3 md:p-4" aria-label={kopf}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="min-w-0 break-words text-lg font-bold md:text-base">{kopf}</h2>
+        <div className="flex gap-2">
+          <Button type="submit" className="bg-primary" disabled={speichert}>
+            Speichern
+          </Button>
+          <Button type="button" variant="outline" onClick={abbrechen} disabled={speichert || !isDirty}>
+            Abbrechen
+          </Button>
+        </div>
+      </div>
+
+      {mitVertraegen ? (
+        <div>
+          <TabsList className="h-auto flex-wrap justify-start">
+            <TabsTrigger value="kontaktdaten">Kontaktdaten</TabsTrigger>
+            <TabsTrigger value="vertraege">Verträge</TabsTrigger>
+          </TabsList>
+          {/* Stays mounted while "Verträge" is open: unsaved inputs survive the switch (PROJ-6 AC-18). */}
+          <TabsContent value="kontaktdaten" forceMount className="grid gap-3 data-[state=inactive]:hidden">
+            {felder}
+          </TabsContent>
+        </div>
+      ) : (
+        felder
+      )}
+    </form>
+  )
+
   return (
     <FormProvider {...form}>
-      {/* method="post": submitted before hydration, the inputs go into the body, never into the address (AC-25). */}
-      <form method="post" noValidate onSubmit={speichern} className="grid gap-3 p-3 md:p-4" aria-label={kopf}>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="min-w-0 break-words text-lg font-bold md:text-base">{kopf}</h2>
-          <div className="flex gap-2">
-            <Button type="submit" className="bg-primary" disabled={speichert}>
-              Speichern
-            </Button>
-            <Button type="button" variant="outline" onClick={abbrechen} disabled={speichert || !isDirty}>
-              Abbrechen
-            </Button>
-          </div>
-        </div>
-
-        <GroupBox title="Person">
-          <div className="grid gap-2">
-            <AnredeFeld />
-            {/* A new tenant starts in the first name (the order of the form). */}
-            <TextFeld name="vorname" label="Vorname" maxLength={50} autoFocus={mieter === null} />
-            <TextFeld name="nachname" label="Nachname" pflicht maxLength={50} />
-          </div>
-        </GroupBox>
-        <GroupBox title="Kontakt">
-          <div className="grid gap-2">
-            <TextFeld name="telefon" label="Telefon" type="tel" inputMode="tel" maxLength={30} />
-            <TextFeld name="email" label="E-Mail" type="email" inputMode="email" maxLength={254} />
-          </div>
-        </GroupBox>
-        <GroupBox title="Weitere Anschrift">
-          <div className="grid gap-2">
-            <p className="text-muted-foreground">z. B. neue Anschrift nach dem Auszug – ganz ausfüllen oder leer lassen.</p>
-            <TextFeld name="strasse" label="Straße und Hausnummer" maxLength={100} />
-            <TextFeld name="plz" label="PLZ" maxLength={10} className="md:max-w-32" />
-            <TextFeld name="ort" label="Ort" maxLength={60} />
-          </div>
-        </GroupBox>
-        <GroupBox title="Notiz">
-          <NotizFeld />
-        </GroupBox>
-      </form>
+      {mitVertraegen ? (
+        // The tabs wrap the form: the panel "Verträge" lies outside of it (no nested forms, no accidental submit).
+        <Tabs value={register} onValueChange={(wert) => setRegister(wert as Register)}>
+          {formular}
+          <TabsContent value="vertraege" className="-mt-1 px-3 pb-3 md:-mt-2 md:px-4 md:pb-4">
+            {vertraege}
+          </TabsContent>
+        </Tabs>
+      ) : (
+        formular
+      )}
 
       <Rueckfrage
         offen={dialog === 'dublette'}
@@ -379,14 +433,20 @@ export function MieterDetail({ mieter }: { mieter: Mieter | null }) {
         <p>Deine Eingaben auf dieser Seite gehen sonst verloren.</p>
       </Rueckfrage>
       <Rueckfrage
-        offen={dialog === 'fehler' || dialog === 'loeschenFehler'}
+        offen={dialog === 'fehler' || dialog === 'loeschenFehler' || dialog === 'hatVertraege'}
         titel="Fehler"
         bestaetigen="OK"
         abbrechen={null}
         onBestaetigen={() => setDialog(null)}
         onAbbrechen={() => setDialog(null)}
       >
-        <p>{dialog === 'loeschenFehler' ? 'Löschen hat nicht geklappt. Bitte versuche es erneut.' : MELDUNG_SPEICHERN}</p>
+        <p>
+          {dialog === 'hatVertraege'
+            ? MELDUNG_HAT_VERTRAEGE
+            : dialog === 'loeschenFehler'
+              ? 'Löschen hat nicht geklappt. Bitte versuche es erneut.'
+              : MELDUNG_SPEICHERN}
+        </p>
       </Rueckfrage>
     </FormProvider>
   )

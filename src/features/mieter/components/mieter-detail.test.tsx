@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { RahmenKontext, useRahmenZustand } from '@/components/rahmen/rahmen-kontext'
 import { Statusleiste } from '@/components/rahmen/statusleiste'
@@ -58,11 +59,11 @@ function Sonde() {
   )
 }
 
-function aufbauen(m: Mieter | null = mieter()) {
+function aufbauen(m: Mieter | null = mieter(), vertraege?: ReactNode) {
   return render(
     <RahmenKontext abmelden={async () => {}}>
       <Werkzeugleiste />
-      <MieterDetail mieter={m} />
+      <MieterDetail mieter={m} vertraege={vertraege} />
       <Statusleiste nutzer="test@example.com" />
       <Sonde />
     </RahmenKontext>,
@@ -350,5 +351,73 @@ describe('MieterDetail – deleting (AC-17)', () => {
     fireEvent.click(knopf('Löschen'))
     await act(async () => fireEvent.click(within(dialog()).getByRole('button', { name: 'Löschen' })))
     expect(dialog()).toHaveTextContent('Löschen hat nicht geklappt. Bitte versuche es erneut.')
+  })
+})
+
+describe('MieterDetail – lease contracts (PROJ-6)', () => {
+  const inhalt = <p>Inhalt der Verträge</p>
+  const tab = (name: string) => screen.getByRole('tab', { name })
+  // Radix tabs react to mousedown (left button), not to click.
+  const tabOeffnen = (name: string) => fireEvent.mouseDown(tab(name), { button: 0 })
+
+  it('shows the tabs "Kontaktdaten" · "Verträge" with the form first and the content handed in (AC-31)', () => {
+    aufbauen(mieter(), inhalt)
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Kontaktdaten', 'Verträge'])
+    expect(tab('Kontaktdaten')).toHaveAttribute('aria-selected', 'true')
+    expect(feld('Vorname').value).toBe('Thomas')
+    expect(screen.queryByText('Inhalt der Verträge')).not.toBeInTheDocument()
+    tabOeffnen('Verträge')
+    expect(tab('Verträge')).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByText('Inhalt der Verträge')).toBeInTheDocument()
+    // The panel is not part of the tenant form; still exactly one form (AC-25).
+    const formulare = [...document.querySelectorAll('form')]
+    expect(formulare).toHaveLength(1)
+    expect(formulare[0]).not.toContainElement(screen.getByText('Inhalt der Verträge'))
+  })
+
+  it('has no tabs without content, e.g. for a new tenant (AC-31)', () => {
+    aufbauen(null)
+    expect(screen.queryByRole('tab')).not.toBeInTheDocument()
+    expect(feld('Nachname')).toBeInTheDocument()
+  })
+
+  it('keeps unsaved inputs mounted while "Verträge" is open (AC-18)', () => {
+    aufbauen(mieter(), inhalt)
+    const vorname = feld('Vorname')
+    fireEvent.change(vorname, { target: { value: 'Tom' } })
+    tabOeffnen('Verträge')
+    expect(vorname).toBeInTheDocument() // the form stays mounted, only hidden
+    expect(screen.getByTestId('sonde')).toHaveTextContent('ungespeichert')
+    tabOeffnen('Kontaktdaten')
+    expect(feld('Vorname')).toBe(vorname)
+    expect(feld('Vorname').value).toBe('Tom')
+    expect(screen.getByTestId('sonde')).toHaveTextContent('ungespeichert')
+  })
+
+  it('goes back to "Kontaktdaten" for a field error when saving from "Verträge"', async () => {
+    aufbauen(mieter(), inhalt)
+    fireEvent.change(feld('Nachname'), { target: { value: '' } })
+    tabOeffnen('Verträge')
+    await speichern()
+    expect(h.speichern).not.toHaveBeenCalled()
+    expect(tab('Kontaktdaten')).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByText(MELDUNG.nachnameFehlt)).toBeInTheDocument()
+  })
+
+  it('refuses to delete a tenant with a contract and leaves the detail unchanged (AC-32)', async () => {
+    h.loeschen.mockResolvedValue({ ok: false, code: 'hat_vertraege' })
+    aufbauen(mieter(), inhalt)
+    fireEvent.change(feld('Vorname'), { target: { value: 'Tom' } })
+    fireEvent.click(knopf('Löschen'))
+    await act(async () => fireEvent.click(within(dialog()).getByRole('button', { name: 'Löschen' })))
+    expect(h.loeschen).toHaveBeenCalledWith(ID)
+    expect(within(dialog()).getByText('Der Mieter ist einem Mietvertrag zugeordnet und kann nicht gelöscht werden.')).toBeInTheDocument()
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'OK' }))
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(h.push).not.toHaveBeenCalled()
+    expect(status()).not.toHaveTextContent('Mieter gelöscht.')
+    expect(screen.getByRole('heading', { name: 'Müller, Thomas' })).toBeInTheDocument()
+    expect(feld('Vorname').value).toBe('Tom')
+    expect(screen.getByTestId('sonde')).toHaveTextContent('ungespeichert | Müller, Thomas')
   })
 })

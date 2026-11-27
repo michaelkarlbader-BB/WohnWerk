@@ -238,3 +238,50 @@ describe('list (AC-2, AC-3)', () => {
     expect(sichtbareZeilen(zeilen, true)).toHaveLength(3)
   })
 })
+
+describe('list with leases (PROJ-6 AC-27)', () => {
+  function wohnung(bezeichnung: string): ListenWohnung {
+    return {
+      id: bezeichnung,
+      bezeichnung,
+      strasse: 'A-Straße 1',
+      plz: '10000',
+      ort: 'Ort',
+      wohnflaecheHundertstel: 5000,
+      verkaufsdatum: null,
+      kaufpreisCent: 100,
+      grundanteilArt: 'euro',
+      uebergang: '2020-01-01',
+      afaModell: 'linear_2',
+      vorauszahlungen: [],
+    }
+  }
+
+  const zeilen = [
+    listenZeile(wohnung('WE 1'), STICHTAG, { mieter: 'Zander, Paul', gesamtmieteCent: 95000 }),
+    listenZeile(wohnung('WE 2'), STICHTAG),
+    listenZeile(wohnung('WE 3'), STICHTAG, { mieter: 'Özdemir, Ayşe; Müller, Anna', gesamtmieteCent: 120050 }),
+    listenZeile(wohnung('WE 4'), STICHTAG, null),
+    listenZeile(wohnung('WE 5'), STICHTAG, { mieter: 'Ahrens, Jan', gesamtmieteCent: 0 }),
+  ]
+
+  it('carries tenants and total rent of the active lease into the row', () => {
+    expect(zeilen[0]).toMatchObject({ mieter: 'Zander, Paul', gesamtmieteCent: 95000 })
+    expect(zeilen[4]).toMatchObject({ mieter: 'Ahrens, Jan', gesamtmieteCent: 0 })
+  })
+
+  it('leaves both values empty without an active lease', () => {
+    expect(zeilen[1]).toMatchObject({ mieter: null, gesamtmieteCent: null })
+    expect(zeilen[3]).toMatchObject({ mieter: null, gesamtmieteCent: null })
+  })
+
+  it('sorts tenants in German order with empty ones at the end in both directions', () => {
+    expect(listeSortieren(zeilen, 'mieter', 'auf').map((z) => z.bezeichnung)).toEqual(['WE 5', 'WE 3', 'WE 1', 'WE 2', 'WE 4'])
+    expect(listeSortieren(zeilen, 'mieter', 'ab').map((z) => z.bezeichnung)).toEqual(['WE 1', 'WE 3', 'WE 5', 'WE 2', 'WE 4'])
+  })
+
+  it('sorts the total rent numerically with empty ones at the end in both directions', () => {
+    expect(listeSortieren(zeilen, 'gesamtmiete', 'auf').map((z) => z.bezeichnung)).toEqual(['WE 5', 'WE 1', 'WE 3', 'WE 2', 'WE 4'])
+    expect(listeSortieren(zeilen, 'gesamtmiete', 'ab').map((z) => z.bezeichnung)).toEqual(['WE 3', 'WE 1', 'WE 5', 'WE 2', 'WE 4'])
+  })
+})

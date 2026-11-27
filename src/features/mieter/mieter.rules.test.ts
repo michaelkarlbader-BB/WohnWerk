@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { anrufZiel, anzahlText, anzeigeName, listeSortieren, loeschFrage, namensSchluessel, type ListenMieter } from './mieter.rules'
+import {
+  anrufZiel,
+  anzahlText,
+  anzeigeName,
+  HINWEIS_EHEMALIG,
+  listenZeilen,
+  listeSortieren,
+  LOESCHEN_HAT_VERTRAEGE,
+  loeschFrage,
+  namensSchluessel,
+  sichtbareZeilen,
+  type ListenMieter,
+} from './mieter.rules'
 
 function m(id: string, nachname: string, vorname: string | null = null, telefon: string | null = null, email: string | null = null): ListenMieter {
   return { id, nachname, vorname, telefon, email }
@@ -47,6 +59,14 @@ describe('texts', () => {
 
   it('asks before deleting with the display name (AC-17)', () => {
     expect(loeschFrage({ vorname: 'Thomas', nachname: 'Müller' })).toBe('Mieter Müller, Thomas endgültig löschen?')
+  })
+
+  it('refuses deleting a tenant with a lease with the exact text (PROJ-6 AC-32)', () => {
+    expect(LOESCHEN_HAT_VERTRAEGE).toBe('Der Mieter ist einem Mietvertrag zugeordnet und kann nicht gelöscht werden.')
+  })
+
+  it('marks a former tenant with "ehemalig" (PROJ-6 AC-30)', () => {
+    expect(HINWEIS_EHEMALIG).toBe('ehemalig')
   })
 })
 
@@ -113,5 +133,51 @@ describe('listeSortieren (AC-2, EC-4, EC-6)', () => {
     const kopie = [...liste]
     listeSortieren(liste, 'name', 'ab')
     expect(liste).toEqual(kopie)
+  })
+})
+
+describe('listenZeilen and sichtbareZeilen (PROJ-6 AC-30)', () => {
+  const mieter = [m('1', 'Aktiv'), m('2', 'Ehemalig'), m('3', 'Ohne')]
+  const angaben = {
+    '1': { wohnung: 'Whg 2; Whg 10', ehemalig: false },
+    '2': { wohnung: null, ehemalig: true },
+  }
+
+  it('adds the lease facts; a tenant without an entry has no apartment and is not former', () => {
+    expect(listenZeilen(mieter, angaben).map(({ id, wohnung, ehemalig }) => ({ id, wohnung, ehemalig }))).toEqual([
+      { id: '1', wohnung: 'Whg 2; Whg 10', ehemalig: false },
+      { id: '2', wohnung: null, ehemalig: true },
+      { id: '3', wohnung: null, ehemalig: false },
+    ])
+  })
+
+  it('treats every tenant as without a lease when no facts are given', () => {
+    expect(listenZeilen(mieter).every((z) => z.wohnung === null && !z.ehemalig)).toBe(true)
+  })
+
+  it('does not read inherited keys as lease facts', () => {
+    expect(listenZeilen([m('constructor', 'Proto')], {})[0]).toMatchObject({ wohnung: null, ehemalig: false })
+  })
+
+  it('hides former tenants by default and shows them with the switch; tenants without a lease always', () => {
+    const zeilen = listenZeilen(mieter, angaben)
+    expect(sichtbareZeilen(zeilen, false).map((z) => z.id)).toEqual(['1', '3'])
+    expect(sichtbareZeilen(zeilen, true).map((z) => z.id)).toEqual(['1', '2', '3'])
+  })
+})
+
+describe('listeSortieren by apartment (PROJ-6 AC-30)', () => {
+  const zeilen = listenZeilen(
+    [m('1', 'A'), m('2', 'B'), m('3', 'C'), m('4', 'D')],
+    {
+      '1': { wohnung: 'Whg 10', ehemalig: false },
+      '2': { wohnung: 'Whg 2', ehemalig: false },
+      '4': { wohnung: 'äußere Whg', ehemalig: false },
+    },
+  )
+
+  it('sorts in German order with natural numbers, empty apartments at the end in both directions', () => {
+    expect(listeSortieren(zeilen, 'wohnung', 'auf').map((z) => z.id)).toEqual(['4', '2', '1', '3'])
+    expect(listeSortieren(zeilen, 'wohnung', 'ab').map((z) => z.id)).toEqual(['1', '2', '4', '3'])
   })
 })

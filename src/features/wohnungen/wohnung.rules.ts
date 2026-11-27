@@ -229,23 +229,42 @@ export function anzahlText(anzahl: number): string {
 
 // ---- List (AC-2, AC-3) ------------------------------------------------------------------------
 
+/**
+ * PROJ-6 AC-27: tenants and total rent of the apartment's active lease, supplied from outside
+ * (the route) - `wohnungen` never imports the lease code.
+ */
+export type ListenVertrag = { mieter: string; gesamtmieteCent: number }
+
 export type ListenZeile = ListenWohnung & {
   aktuellesHausgeldCent: number | null
+  /** Tenant text of the active lease ("A; B"); null without an active lease. */
+  mieter: string | null
+  /** Total monthly rent of the active lease in cents; null without an active lease. */
+  gesamtmieteCent: number | null
   verkauft: boolean
   unvollstaendig: boolean
   /** "verkauft", "Angaben unvollständig", both, or "". */
   hinweis: string
 }
 
-export type Sortierspalte = 'bezeichnung' | 'anschrift' | 'wohnflaeche' | 'hausgeld' | 'hinweis'
+export type Sortierspalte =
+  | 'bezeichnung'
+  | 'anschrift'
+  | 'wohnflaeche'
+  | 'hausgeld'
+  | 'mieter'
+  | 'gesamtmiete'
+  | 'hinweis'
 export type Richtung = 'auf' | 'ab'
 
-export function listenZeile(w: ListenWohnung, stichtag: Datum): ListenZeile {
+export function listenZeile(w: ListenWohnung, stichtag: Datum, vertrag?: ListenVertrag | null): ListenZeile {
   const verkauft = istVerkauft(w.verkaufsdatum, stichtag)
   const unvollstaendig = fehlendeAngaben(w).length > 0
   return {
     ...w,
     aktuellesHausgeldCent: aktuelleVorauszahlung(w.vorauszahlungen, stichtag)?.monatCent ?? null,
+    mieter: vertrag?.mieter.trim() ? vertrag.mieter : null,
+    gesamtmieteCent: vertrag?.gesamtmieteCent ?? null,
     verkauft,
     unvollstaendig,
     hinweis: [verkauft && HINWEIS_VERKAUFT, unvollstaendig && HINWEIS_UNVOLLSTAENDIG]
@@ -274,6 +293,10 @@ function spaltenWert(z: ListenZeile, spalte: Sortierspalte): string | number | n
       return z.wohnflaecheHundertstel
     case 'hausgeld':
       return z.aktuellesHausgeldCent
+    case 'mieter':
+      return z.mieter
+    case 'gesamtmiete':
+      return z.gesamtmieteCent
     case 'hinweis':
       return z.hinweis
   }

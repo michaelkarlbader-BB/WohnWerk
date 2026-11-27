@@ -2,7 +2,7 @@
 
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useRouter } from 'next/navigation'
-import { useEffect, useMemo, useRef, useState, useTransition, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, useTransition, type FormEvent, type ReactNode } from 'react'
 import { FormProvider, useForm, useWatch, type FieldErrors, type FieldPath } from 'react-hook-form'
 import { NichtGefunden } from '@/components/rahmen/inhalt-meldungen'
 import { useRahmen, useRahmenBereich, useRahmenLaden } from '@/components/rahmen/rahmen-kontext'
@@ -23,9 +23,11 @@ import { loeschFrage } from './rueckfrage'
 
 // ---- Tabs and which fields live on them ---------------------------------------------------
 
-type Register = 'allgemein' | 'weg' | 'kauf' | 'eigentum' | 'hausgeld' | 'afa-plan'
+type FormularRegister = 'allgemein' | 'weg' | 'kauf' | 'eigentum' | 'hausgeld' | 'afa-plan'
+/** "Verträge" holds no form fields; its content comes from the route (PROJ-6 AC-28). */
+type Register = FormularRegister | 'vertraege'
 
-const REGISTER: readonly { wert: Register; titel: string; felder: readonly string[] }[] = [
+const REGISTER: readonly { wert: FormularRegister; titel: string; felder: readonly string[] }[] = [
   {
     wert: 'allgemein',
     titel: 'Allgemein',
@@ -62,12 +64,12 @@ const REGISTER: readonly { wert: Register; titel: string; felder: readonly strin
   },
 ]
 
-function registerMitFehlern(fehler: FieldErrors<WohnungFormular>): Register[] {
+function registerMitFehlern(fehler: FieldErrors<WohnungFormular>): FormularRegister[] {
   const felder = Object.keys(fehler)
   return REGISTER.filter((r) => r.felder.some((f) => felder.includes(f))).map((r) => r.wert)
 }
 
-function registerVonFeld(pfad: string): Register | null {
+function registerVonFeld(pfad: string): FormularRegister | null {
   const feld = pfad.split('.')[0]
   return REGISTER.find((r) => r.felder.includes(feld))?.wert ?? null
 }
@@ -87,18 +89,34 @@ function fehlendImFormular(w: Pick<WohnungFormular, 'wohnflaeche' | 'kaufpreis' 
 const MELDUNG_SPEICHERN = 'Speichern hat nicht geklappt. Bitte versuche es erneut.'
 const MELDUNG_DOPPELT = 'Für ein Datum bzw. Jahr gibt es schon einen Eintrag – bitte den bestehenden Eintrag bearbeiten.'
 const MELDUNG_ANTEILE = 'Die Anteile ergeben zusammen nicht 100 %.'
+export const MELDUNG_HAT_VERTRAEGE =
+  'Die Wohnung hat Mietverträge und kann nicht gelöscht werden. Verkaufte Wohnungen bitte als verkauft markieren.'
 
-type Dialog = 'loeschen' | 'konflikt' | 'fehler' | 'doppelt' | 'miteigentuemer' | 'loeschenFehler' | 'neuLaden' | null
+type Dialog =
+  | 'loeschen'
+  | 'konflikt'
+  | 'fehler'
+  | 'doppelt'
+  | 'miteigentuemer'
+  | 'loeschenFehler'
+  | 'hatVertraege'
+  | 'neuLaden'
+  | null
 
 type WohnungDetailProps = {
   /** The stored apartment; null for a new one (`/wohnungen/neu`). */
   wohnung: Wohnung | null
   /** Today in Europe/Berlin, from the server. */
   stichtag: string
+  /**
+   * Content of the tab "Verträge", put together by the route (PROJ-6 AC-28). Only given for a stored
+   * apartment; without it there is no such tab. It sits outside the form: no field of it is saved here.
+   */
+  vertraege?: ReactNode
 }
 
-/** Detail of one apartment with six tabs; also the form for a new one (AC-7, AC-10, AC-16 – AC-18, AC-29 – AC-31). */
-export function WohnungDetail({ wohnung, stichtag }: WohnungDetailProps) {
+/** Detail of one apartment with six tabs (seven with "Verträge"); also the form for a new one (AC-7, AC-10, AC-16 – AC-18, AC-29 – AC-31). */
+export function WohnungDetail({ wohnung, stichtag, vertraege }: WohnungDetailProps) {
   const router = useRouter()
   const { bestaetigen, navigieren, ladenBeginnen } = useRahmen()
   const aktuellesJahr = Number(stichtag.slice(0, 4))
@@ -148,6 +166,7 @@ export function WohnungDetail({ wohnung, stichtag }: WohnungDetailProps) {
   })
 
   const kopf = gespeichert ? detailKopf(gespeichert) : 'Neue Wohnung'
+  const mitVertraegen = vertraege != null
 
   function zumErstenFehler(pfade: string[]) {
     const ziel = REGISTER.find((r) => pfade.some((p) => registerVonFeld(p) === r.wert))
@@ -242,6 +261,8 @@ export function WohnungDetail({ wohnung, stichtag }: WohnungDetailProps) {
         router.push('/wohnungen') // deliberately without the "unsaved" question: the apartment is gone
       } else if (ergebnis.code === 'nicht_angemeldet') {
         router.push(`/anmelden?weiter=${encodeURIComponent(`/wohnungen/${id}`)}`)
+      } else if (ergebnis.code === 'hat_vertraege') {
+        setDialog('hatVertraege') // PROJ-6 AC-29: the database refuses; the detail stays as it is
       } else {
         setDialog('loeschenFehler')
       }
@@ -282,62 +303,71 @@ export function WohnungDetail({ wohnung, stichtag }: WohnungDetailProps) {
 
   return (
     <FormProvider {...form}>
-      {/* BUG-1 / AC-35: method="post" - submitted before hydration, the inputs go into the body, never into the address. */}
-      <form method="post" noValidate onSubmit={speichern} className="grid gap-3 p-3 md:p-4" aria-label={kopf}>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="min-w-0 break-words text-lg font-bold md:text-base">{kopf}</h2>
-          <div className="flex gap-2">
-            <Button type="submit" className="bg-primary" disabled={speichert}>
-              Speichern
-            </Button>
-            <Button type="button" variant="outline" onClick={abbrechen} disabled={speichert || !isDirty}>
-              Abbrechen
-            </Button>
+      {/* The tabs wrap the form: the panel "Verträge" lies outside of it (no nested forms, no accidental submit). */}
+      <Tabs value={register} onValueChange={(wert) => setRegister(wert as Register)}>
+        {/* BUG-1 / AC-35: method="post" - submitted before hydration, the inputs go into the body, never into the address. */}
+        <form method="post" noValidate onSubmit={speichern} className="grid gap-3 p-3 md:p-4" aria-label={kopf}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="min-w-0 break-words text-lg font-bold md:text-base">{kopf}</h2>
+            <div className="flex gap-2">
+              <Button type="submit" className="bg-primary" disabled={speichert}>
+                Speichern
+              </Button>
+              <Button type="button" variant="outline" onClick={abbrechen} disabled={speichert || !isDirty}>
+                Abbrechen
+              </Button>
+            </div>
           </div>
-        </div>
 
-        {fehlend.length > 0 && (
-          <MessageBox kind="warning">
-            Angaben unvollständig: {fehlend.join(', ')}. Speichern ist trotzdem möglich.
-          </MessageBox>
+          {fehlend.length > 0 && (
+            <MessageBox kind="warning">
+              Angaben unvollständig: {fehlend.join(', ')}. Speichern ist trotzdem möglich.
+            </MessageBox>
+          )}
+
+          <div>
+            <TabsList className="h-auto flex-wrap justify-start">
+              {REGISTER.map((r) => (
+                <TabsTrigger key={r.wert} value={r.wert}>
+                  {r.titel}
+                  {fehlerRegister.includes(r.wert) && (
+                    <>
+                      <span aria-hidden="true" className="ml-1 font-bold text-destructive">
+                        !
+                      </span>
+                      <span className="sr-only"> (enthält Fehler)</span>
+                    </>
+                  )}
+                </TabsTrigger>
+              ))}
+              {mitVertraegen && <TabsTrigger value="vertraege">Verträge</TabsTrigger>}
+            </TabsList>
+            <TabsContent value="allgemein">
+              <RegisterAllgemein />
+            </TabsContent>
+            <TabsContent value="weg">
+              <RegisterWeg />
+            </TabsContent>
+            <TabsContent value="kauf">
+              <RegisterKaufAfa />
+            </TabsContent>
+            <TabsContent value="eigentum">
+              <RegisterEigentum />
+            </TabsContent>
+            <TabsContent value="hausgeld">
+              <RegisterHausgeld stichtag={stichtag} aktuellesJahr={aktuellesJahr} />
+            </TabsContent>
+            <TabsContent value="afa-plan">
+              <RegisterAbschreibungsplan stichtag={stichtag} />
+            </TabsContent>
+          </div>
+        </form>
+        {mitVertraegen && (
+          <TabsContent value="vertraege" className="-mt-1 px-3 pb-3 md:-mt-2 md:px-4 md:pb-4">
+            {vertraege}
+          </TabsContent>
         )}
-
-        <Tabs value={register} onValueChange={(wert) => setRegister(wert as Register)}>
-          <TabsList className="h-auto flex-wrap justify-start">
-            {REGISTER.map((r) => (
-              <TabsTrigger key={r.wert} value={r.wert}>
-                {r.titel}
-                {fehlerRegister.includes(r.wert) && (
-                  <>
-                    <span aria-hidden="true" className="ml-1 font-bold text-destructive">
-                      !
-                    </span>
-                    <span className="sr-only"> (enthält Fehler)</span>
-                  </>
-                )}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-          <TabsContent value="allgemein">
-            <RegisterAllgemein />
-          </TabsContent>
-          <TabsContent value="weg">
-            <RegisterWeg />
-          </TabsContent>
-          <TabsContent value="kauf">
-            <RegisterKaufAfa />
-          </TabsContent>
-          <TabsContent value="eigentum">
-            <RegisterEigentum />
-          </TabsContent>
-          <TabsContent value="hausgeld">
-            <RegisterHausgeld stichtag={stichtag} aktuellesJahr={aktuellesJahr} />
-          </TabsContent>
-          <TabsContent value="afa-plan">
-            <RegisterAbschreibungsplan stichtag={stichtag} />
-          </TabsContent>
-        </Tabs>
-      </form>
+      </Tabs>
 
       <Rueckfrage
         offen={dialog === 'loeschen'}
@@ -390,7 +420,7 @@ export function WohnungDetail({ wohnung, stichtag }: WohnungDetailProps) {
         <p>Deine Eingaben auf dieser Seite gehen sonst verloren.</p>
       </Rueckfrage>
       <Rueckfrage
-        offen={dialog === 'fehler' || dialog === 'loeschenFehler' || dialog === 'doppelt'}
+        offen={dialog === 'fehler' || dialog === 'loeschenFehler' || dialog === 'hatVertraege' || dialog === 'doppelt'}
         titel="Fehler"
         bestaetigen="OK"
         abbrechen={null}
@@ -400,9 +430,11 @@ export function WohnungDetail({ wohnung, stichtag }: WohnungDetailProps) {
         <p>
           {dialog === 'doppelt'
             ? MELDUNG_DOPPELT
-            : dialog === 'loeschenFehler'
-              ? 'Löschen hat nicht geklappt. Bitte versuche es erneut.'
-              : MELDUNG_SPEICHERN}
+            : dialog === 'hatVertraege'
+              ? MELDUNG_HAT_VERTRAEGE
+              : dialog === 'loeschenFehler'
+                ? 'Löschen hat nicht geklappt. Bitte versuche es erneut.'
+                : MELDUNG_SPEICHERN}
         </p>
       </Rueckfrage>
     </FormProvider>

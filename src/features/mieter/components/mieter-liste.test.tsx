@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { RahmenKontext } from '@/components/rahmen/rahmen-kontext'
 import { Statusleiste } from '@/components/rahmen/statusleiste'
 import { Werkzeugleiste } from '@/components/rahmen/werkzeugleiste'
-import type { ListenMieter } from '../mieter.rules'
+import type { ListenMieter, VertragsAngaben } from '../mieter.rules'
 
 const h = vi.hoisted(() => ({
   push: vi.fn(),
@@ -29,11 +29,11 @@ const BESTAND = [
   mieter('c', 'Müller', null, '089 123', null),
 ]
 
-function aufbauen(liste: ListenMieter[] = BESTAND) {
+function aufbauen(liste: ListenMieter[] = BESTAND, vertragsAngaben?: VertragsAngaben) {
   return render(
     <RahmenKontext abmelden={async () => {}}>
       <Werkzeugleiste />
-      <MieterListe mieter={liste} />
+      <MieterListe mieter={liste} vertragsAngaben={vertragsAngaben} />
       <Statusleiste nutzer="test@example.com" />
     </RahmenKontext>,
   )
@@ -65,10 +65,11 @@ describe('MieterListe', () => {
       'Name',
       'Telefon',
       'E-Mail',
+      'Wohnung',
     ])
     expect(namen()).toEqual(['Äbt, Bernd', 'Müller', 'Zander, Anna'])
-    expect(within(zeilen()[0]).getAllByRole('cell').map((c) => c.textContent)).toEqual(['Äbt, Bernd', '–', 'bernd@example.de'])
-    expect(within(zeilen()[1]).getAllByRole('cell').map((c) => c.textContent)).toEqual(['Müller', '089 123', '–'])
+    expect(within(zeilen()[0]).getAllByRole('cell').map((c) => c.textContent)).toEqual(['Äbt, Bernd', '–', 'bernd@example.de', '–'])
+    expect(within(zeilen()[1]).getAllByRole('cell').map((c) => c.textContent)).toEqual(['Müller', '089 123', '–', '–'])
   })
 
   it('sorts by a clicked column and reverses on the second click; empty values stay last (AC-2, EC-4)', () => {
@@ -179,5 +180,107 @@ describe('MieterListe', () => {
     fireEvent.click(knopf('Löschen'))
     await act(async () => fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Löschen' })))
     expect(h.push).toHaveBeenCalledWith('/anmelden?weiter=%2Fmieter')
+  })
+
+  it('refuses deleting a tenant with a lease and leaves the list unchanged (PROJ-6 AC-32)', async () => {
+    h.loeschen.mockResolvedValue({ ok: false, code: 'hat_vertraege' })
+    aufbauen()
+    fireEvent.click(zeilen()[2])
+    fireEvent.click(knopf('Löschen'))
+    await act(async () => fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Löschen' })))
+    const meldung = screen.getByRole('alertdialog')
+    expect(within(meldung).getByText('Der Mieter ist einem Mietvertrag zugeordnet und kann nicht gelöscht werden.')).toBeInTheDocument()
+    expect(meldung).not.toHaveTextContent('Löschen hat nicht geklappt')
+    fireEvent.click(within(meldung).getByRole('button', { name: 'OK' }))
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(namen()).toEqual(['Äbt, Bernd', 'Müller', 'Zander, Anna'])
+    expect(zeilen()[2]).toHaveAttribute('aria-selected', 'true')
+    expect(h.refresh).not.toHaveBeenCalled()
+    expect(screen.queryByText('Mieter gelöscht.')).not.toBeInTheDocument()
+  })
+})
+
+describe('MieterListe with leases (PROJ-6 AC-30)', () => {
+  const MIT_VERTRAEGEN = [
+    ...BESTAND,
+    mieter('d', 'Berger', 'Dora', null, null),
+    mieter('e', 'Clausen', null, null, null),
+  ]
+  // a: active lease, b: future lease, c: no lease, d and e: former
+  const ANGABEN: VertragsAngaben = {
+    a: { wohnung: 'Whg 10', ehemalig: false },
+    b: { wohnung: 'Whg 2; Gartenhaus', ehemalig: false },
+    d: { wohnung: null, ehemalig: true },
+    e: { wohnung: null, ehemalig: true },
+  }
+  const wohnungen = () => zeilen().map((z) => within(z).getAllByRole('cell')[3].textContent)
+  const schalter = () => screen.getByRole('switch', { name: 'Ehemalige anzeigen' })
+
+  it('shows the apartments of active and future leases, "–" without; former hidden by default (AC-30)', () => {
+    aufbauen(MIT_VERTRAEGEN, ANGABEN)
+    expect(schalter()).not.toBeChecked()
+    expect(namen()).toEqual(['Äbt, Bernd', 'Müller', 'Zander, Anna'])
+    expect(wohnungen()).toEqual(['Whg 2; Gartenhaus', '–', 'Whg 10'])
+    expect(karten()).toHaveLength(3)
+    expect(screen.queryByText('ehemalig')).not.toBeInTheDocument()
+  })
+
+  it('counts only the shown tenants in the status bar (AC-30)', () => {
+    aufbauen(MIT_VERTRAEGEN, ANGABEN)
+    expect(screen.getByTestId('status-anzahl')).toHaveTextContent('3 Mieter')
+    fireEvent.click(schalter())
+    expect(screen.getByTestId('status-anzahl')).toHaveTextContent('5 Mieter')
+  })
+
+  it('shows former tenants greyed out with "ehemalig" after the switch, in table and cards (AC-30)', () => {
+    aufbauen(MIT_VERTRAEGEN, ANGABEN)
+    fireEvent.click(schalter())
+    expect(schalter()).toBeChecked()
+    expect(namen()).toEqual(['Äbt, Bernd', 'Berger, Dora', 'Clausen', 'Müller', 'Zander, Anna'])
+    expect(wohnungen()).toEqual(['Whg 2; Gartenhaus', 'ehemalig', 'ehemalig', '–', 'Whg 10'])
+    const [bernd, dora, clausen, mueller] = zeilen()
+    expect(dora).toHaveClass('text-muted-foreground')
+    expect(clausen).toHaveClass('text-muted-foreground')
+    expect(bernd).not.toHaveClass('text-muted-foreground')
+    expect(mueller).not.toHaveClass('text-muted-foreground')
+
+    const karteDora = karten()[1]
+    expect(karteDora).toHaveClass('text-muted-foreground')
+    expect(within(karteDora).getByText('ehemalig')).toBeInTheDocument()
+    expect(within(karten()[0]).getByText('Whg 2; Gartenhaus')).toBeInTheDocument()
+    expect(karten()[3]).not.toHaveClass('text-muted-foreground')
+  })
+
+  it('always shows tenants without a lease, even without any lease facts (AC-30)', () => {
+    aufbauen(BESTAND, {})
+    expect(namen()).toEqual(['Äbt, Bernd', 'Müller', 'Zander, Anna'])
+    expect(wohnungen()).toEqual(['–', '–', '–'])
+  })
+
+  it('sorts by apartment in German order with natural numbers, empty ones last in both directions (AC-30)', () => {
+    aufbauen(MIT_VERTRAEGEN, ANGABEN)
+    fireEvent.click(screen.getByRole('button', { name: 'Wohnung' }))
+    expect(wohnungen()).toEqual(['Whg 2; Gartenhaus', 'Whg 10', '–'])
+    expect(screen.getByRole('columnheader', { name: /Wohnung/ })).toHaveAttribute('aria-sort', 'ascending')
+    fireEvent.click(screen.getByRole('button', { name: /Wohnung/ }))
+    expect(wohnungen()).toEqual(['Whg 10', 'Whg 2; Gartenhaus', '–'])
+  })
+
+  it('tells when only former tenants exist and shows them with the switch (AC-30)', () => {
+    aufbauen([mieter('d', 'Berger', 'Dora', null, null)], { d: { wohnung: null, ehemalig: true } })
+    expect(screen.queryByRole('table', { name: 'Mieter' })).not.toBeInTheDocument()
+    expect(screen.getByText(/Keine aktuellen Mieter/)).toBeInTheDocument()
+    expect(screen.getByTestId('status-anzahl')).toHaveTextContent('0 Mieter')
+    fireEvent.click(schalter())
+    expect(namen()).toEqual(['Berger, Dora'])
+  })
+
+  it('drops the selection of a tenant that the switch hides (AC-30)', () => {
+    aufbauen(MIT_VERTRAEGEN, ANGABEN)
+    fireEvent.click(schalter())
+    fireEvent.click(zeilen()[1])
+    expect(knopf('Löschen')).toBeEnabled()
+    fireEvent.click(schalter())
+    expect(knopf('Löschen')).toBeDisabled()
   })
 })
