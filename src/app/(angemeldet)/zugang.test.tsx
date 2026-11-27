@@ -19,6 +19,7 @@ const h = vi.hoisted(() => ({
   }),
   wohnungenLesen: vi.fn(),
   mieterListeLesen: vi.fn(),
+  vertragsUebersichtLesen: vi.fn(),
 }))
 
 vi.mock('server-only', () => ({}))
@@ -40,10 +41,14 @@ vi.mock('@/features/wohnungen/wohnung.data', () => ({
 vi.mock('@/features/mieter/mieter.data', () => ({
   mieterListeLesen: h.mieterListeLesen,
 }))
+vi.mock('@/features/mietvertraege/mietvertrag.data', () => ({
+  vertragsUebersichtLesen: h.vertragsUebersichtLesen,
+}))
 
 import AngemeldetLayout from './layout'
 import KontoPage from './konto/page'
 import MieterSeite, { metadata as mieterMetadata } from './mieter/page'
+import MietvertraegeSeite, { metadata as mietvertraegeMetadata } from './mietvertraege/page'
 import WohnungenSeite from './wohnungen/page'
 import UnbekannteAdresse from './[...pfad]/page'
 import RahmenTestPage from './rahmen-test/page'
@@ -65,6 +70,7 @@ const SEITEN = [
   ['account page', () => KontoPage()],
   ['apartments page', () => WohnungenSeite()],
   ['tenants page', () => MieterSeite()],
+  ['leases page', () => MietvertraegeSeite()],
   ['test page of the frame', () => RahmenTestPage()],
   // Shown in full, the catch-all answers "not found" - never a redirect.
   [
@@ -89,6 +95,7 @@ beforeEach(() => {
   h.auth.mfa.listFactors.mockReset().mockResolvedValue({ data: { totp: [] }, error: null })
   h.wohnungenLesen.mockReset().mockResolvedValue([])
   h.mieterListeLesen.mockReset().mockResolvedValue([])
+  h.vertragsUebersichtLesen.mockReset().mockResolvedValue([])
   h.cookie = undefined
 })
 
@@ -177,5 +184,62 @@ describe('tenants page content', () => {
     expect(protokoll.mock.calls[0][1]).toEqual({ bereich: 'mieter', code: 'PGRST301' })
     expect(JSON.stringify(protokoll.mock.calls)).not.toMatch(/Müller|Vertraulich/)
     protokoll.mockRestore()
+  })
+})
+
+// PROJ-6 T23: /mietvertraege shows the lease list instead of the catch-all.
+describe('leases page content', () => {
+  const VERTRAG = {
+    id: 'v1',
+    mietbeginn: '2026-01-01',
+    mietende: null,
+    vermietetAb: null,
+    vermietetBis: null,
+    wohnung: { id: 'w1', bezeichnung: 'WE 03' },
+    mieter: [{ id: 'm1', vorname: 'Thomas', nachname: 'Müller' }],
+    bestandteile: [{ art: 'kaltmiete', monatCent: 80000 }],
+  }
+
+  it('keeps the tab title free of record data (AC-40)', () => {
+    expect(mietvertraegeMetadata.title).toBe('Mietverträge')
+  })
+
+  it('hands the own leases and today in Berlin to the list (AC-1, AC-2, AC-16, EC-12)', async () => {
+    sitzung()
+    const liste = [VERTRAG]
+    h.vertragsUebersichtLesen.mockResolvedValue(liste)
+    const seite = (await MietvertraegeSeite()) as { props: { vertraege: unknown; stichtag: string } }
+    expect(seite.props.vertraege).toBe(liste)
+    expect(seite.props.stichtag).toBe('2026-11-16')
+  })
+
+  it('loads nothing for a visitor without session', async () => {
+    h.auth.getUser.mockResolvedValue({ data: { user: null }, error: null })
+    await expect(MietvertraegeSeite()).rejects.toThrow(/REDIRECT/)
+    expect(h.vertragsUebersichtLesen).not.toHaveBeenCalled()
+  })
+
+  it('passes a load error to the frame and logs only area and code (AC-41)', async () => {
+    sitzung()
+    const protokoll = vi.spyOn(console, 'error').mockImplementation(() => {})
+    h.vertragsUebersichtLesen.mockRejectedValue(new Error('Müller', { cause: { code: 'PGRST301', details: '800,00 Sparkasse' } }))
+    await expect(MietvertraegeSeite()).rejects.toThrow('Mietverträge konnten nicht geladen werden.')
+    expect(protokoll.mock.calls[0][1]).toEqual({ bereich: 'mietvertraege', code: 'PGRST301' })
+    expect(JSON.stringify(protokoll.mock.calls)).not.toMatch(/Müller|Sparkasse|800/)
+    protokoll.mockRestore()
+  })
+
+  it('adds tenants and total rent of the active lease to the apartment list (AC-27)', async () => {
+    sitzung()
+    h.vertragsUebersichtLesen.mockResolvedValue([VERTRAG])
+    const seite = (await WohnungenSeite()) as { props: { vertraege: unknown } }
+    expect(seite.props.vertraege).toEqual({ w1: { mieter: 'Müller, Thomas', gesamtmieteCent: 80000 } })
+  })
+
+  it('adds the apartment of active leases to the tenant list (AC-30)', async () => {
+    sitzung()
+    h.vertragsUebersichtLesen.mockResolvedValue([VERTRAG])
+    const seite = (await MieterSeite()) as { props: { vertragsAngaben: unknown } }
+    expect(seite.props.vertragsAngaben).toEqual({ m1: { wohnung: 'WE 03', ehemalig: false } })
   })
 })

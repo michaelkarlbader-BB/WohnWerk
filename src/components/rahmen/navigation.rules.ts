@@ -24,7 +24,8 @@ export const ZIELE: readonly Ziel[] = [
   { kennung: 'wohnungen', beschriftung: 'Wohnungen', pfad: '/wohnungen', feature: 'PROJ-3', gebaut: true, bereich: true },
   // The tenant list and details of PROJ-5.
   { kennung: 'mieter', beschriftung: 'Mieter', pfad: '/mieter', feature: 'PROJ-5', gebaut: true, bereich: true },
-  { kennung: 'mietvertraege', beschriftung: 'Mietverträge', pfad: '/mietvertraege', feature: 'PROJ-6', gebaut: false, bereich: true },
+  // The lease list and details of PROJ-6.
+  { kennung: 'mietvertraege', beschriftung: 'Mietverträge', pfad: '/mietvertraege', feature: 'PROJ-6', gebaut: true, bereich: true },
   { kennung: 'darlehen', beschriftung: 'Darlehen', pfad: '/darlehen', feature: 'PROJ-8', gebaut: false, bereich: true },
   { kennung: 'export-import', beschriftung: 'Export & Import', pfad: '/export-import', feature: 'PROJ-10', gebaut: false, bereich: false },
   { kennung: 'konto', beschriftung: 'Konto', pfad: '/konto', feature: 'PROJ-1', gebaut: true, bereich: false },

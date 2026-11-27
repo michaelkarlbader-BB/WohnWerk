@@ -124,14 +124,15 @@ describe('Schublade', () => {
     const bereiche = screen.getByRole('navigation', { name: 'Bereiche' })
     expect(within(bereiche).getByRole('button', { name: 'Wohnungen' })).toBeEnabled()
     expect(within(bereiche).getByRole('button', { name: 'Mieter' })).toBeEnabled() // PROJ-5
-    for (const name of ['Mietverträge', 'Darlehen']) {
+    expect(within(bereiche).getByRole('button', { name: 'Mietverträge' })).toBeEnabled() // PROJ-6
+    for (const name of ['Darlehen']) {
       expect(within(bereiche).getByRole('button', { name })).toBeDisabled()
     }
     expect(within(gruppe('Datei')).getByRole('button', { name: 'Neu…' })).toBeDisabled()
     expect(within(gruppe('Extras')).getByRole('button', { name: 'Export & Import…' })).toBeDisabled()
     expect(within(gruppe('Extras')).getByRole('button', { name: 'Konto…' })).toBeEnabled()
 
-    fireEvent.click(within(bereiche).getByRole('button', { name: 'Mietverträge' }))
+    fireEvent.click(within(bereiche).getByRole('button', { name: 'Darlehen' }))
     expect(h.push).not.toHaveBeenCalled()
     expect(onOffenChange).not.toHaveBeenCalled()
   })
