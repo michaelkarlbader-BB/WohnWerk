@@ -31,7 +31,7 @@ Pfade ohne Präfix liegen unter `src/features/mieter/`; Routen unter `src/app/(a
 
 ## Ebene 3 — Server Actions
 
-- [ ] T7  Server Actions `mieterSpeichern` (mit „gleicher Name bestätigt“) und `mieterLoeschen`: Zugang prüfen (fail closed), Schema prüfen, Datenmodul aufrufen, `{ ok: false, code, feldFehler? }` bzw. `name_vorhanden` mit Anzeigename zurückgeben; Protokoll nur Bereich, Datensatz-ID, `fehlerCode` + Test (Fehlerabbildung, keine Eingabewerte im Protokoll, Ablehnung ohne Zugang)  · files: src/features/mieter/mieter.actions.ts, src/features/mieter/mieter.actions.test.ts  · → AC-6, AC-8, AC-11, AC-17, AC-18, AC-20, AC-26, EC-1, EC-3
+- [x] T7  Server Actions `mieterSpeichern` (mit „gleicher Name bestätigt“) und `mieterLoeschen`: Zugang prüfen (fail closed), Schema prüfen, Datenmodul aufrufen, `{ ok: false, code, feldFehler? }` bzw. `name_vorhanden` mit Anzeigename zurückgeben; Protokoll nur Bereich, Datensatz-ID, `fehlerCode` + Test (Fehlerabbildung, keine Eingabewerte im Protokoll, Ablehnung ohne Zugang)  · files: src/features/mieter/mieter.actions.ts, src/features/mieter/mieter.actions.test.ts  · → AC-6, AC-8, AC-11, AC-17, AC-18, AC-20, AC-26, EC-1, EC-3
 
 ## Ebene 4 — Liste & Detail
 
