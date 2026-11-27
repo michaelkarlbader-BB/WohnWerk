@@ -164,11 +164,45 @@ Angewendet: SEC-01, SEC-02, SEC-03, SEC-05, SEC-06 aus `docs/kit/guides/security
 - Regeln (`mieter.rules.test.ts`) und Schema (`mieter.schema.test.ts`) waren bereits vollständig abgedeckt – dort nichts ergänzt.
 
 ### E2E Tests
-- Status: **not run** für PROJ-5 (für die wichtigsten Abläufe `/e2e-tests PROJ-5` ausführen). Bestehende E2E-Suite als Regression gelaufen, siehe oben.
+_Geschrieben von `/e2e-tests PROJ-5` am 2026-11-27, Chromium, gegen das Dev-Projekt (QA-Konto, Testmieter „E2E-P5-…“ werden je Test angelegt und wieder gelöscht)._
+
+- [x] **Anlegen und bearbeiten** (AC-6, AC-7, AC-9, AC-10, AC-11, AC-23, AC-25; dazu AC-2, EC-4) — `tests/PROJ-5-mieter-anlegen-bearbeiten.spec.ts` — bestanden
+  - ohne Nachname Fehler
+  - mit Nachname gespeichert, Detail unter `/mieter/<id>`
+  - Kopf „Nachname, Vorname“, Tab-Titel „WohnWerk – Mieter“, kein Name in der Adresse
+  - alle Felder gespeichert, E-Mail geleert; nach Neuladen genau dieser Stand
+  - „Abbrechen“ verwirft
+  - Liste mit „–“ in der leeren Spalte
+- [x] **Gleicher Name und Löschen** (AC-2, AC-8, AC-17) — `tests/PROJ-5-mieter-dublette-loeschen.spec.ts` — bestanden (einzeln; im Vollauf einmal rot, siehe unten)
+  - Rückfrage bei gleichem Namen (andere Schreibweise, Leerzeichen am Rand); „Abbrechen“ behält die Eingaben, „Speichern“ legt den zweiten Mieter an
+  - Löschen aus der Liste erst nach Rückfrage, dann weg; seine Adresse zeigt „Diese Seite gibt es nicht.“
+- [x] **Mieterliste am Handy** (AC-4, AC-5) — `tests/PROJ-5-mieter-handy.spec.ts` — bestanden
+  - Bei 360 px Karten statt Tabelle
+  - „+49 (0)89 123456“ → `tel:+4989123456` (BUG-1-Fall), `mailto:` für die E-Mail
+  - Tippen auf die Karte öffnet das Detail
+  - Damit ist der im ersten Lauf nicht prüfbare Teil von AC-4/AC-5 in Chromium belegt
+- [x] **Unbekannter oder fremder Mieter** (AC-20) — `tests/PROJ-5-mieter-nicht-gefunden.spec.ts` — bestanden: Zufalls-UUID und kaputte Adresse → „Diese Seite gibt es nicht.“, Titel „WohnWerk – Seite nicht gefunden“, kein Feld, kein „Speichern“
+
+**Rotprobe:** je Ablauf eine Erwartung in einer temporären Kopie verfälscht → alle 4 rot, jeweils genau an der verfälschten Zeile:
+- E-Mail nach Neuladen nicht leer
+- Text der Dubletten-Rückfrage
+- `tel:+49089…`
+- falscher Titel
+
+Kopien gelöscht.
+
+**Läufe:**
+- Die 4 Abläufe zusammen (`--project=anmelden --project=chromium`): erst 3/4, dann ein Testfehler behoben. Playwrights `hasText` ignoriert Groß-/Kleinschreibung; die beiden namensgleichen Zeilen werden jetzt per RegExp unterschieden. Danach einzeln 2/2.
+- Vollauf `npm run test:e2e`: 111 bestanden, 2 rot, 1 nicht gelaufen.
+  - PROJ-3 Konflikt: Gesamt-Zeitlimit 60 s.
+  - Gleicher Name und Löschen: „Mieter gelöscht.“ kam nicht innerhalb von 15 s. Laut Server-Log lief das Löschen durch (`POST /mieter` 5,7 s), die Statusleiste zeigte die ganze Zeit „Bereit“.
+  - Beide Dateien einzeln danach grün (3/3); der übersprungene `@abmelden`-Test einzeln grün (1/1).
+  - Einordnung: Last im parallelen Vollauf auf dem frisch gestarteten Dev-Server, gleiche Art wie die Kaltstart-Fehlschläge im ersten QA-Lauf. Sichtbar wurde dabei BUG-6.
+- Vorher war der Dev-Server von Port 3000 abgestürzt („Jest worker encountered 2 child process exceptions“, nach parallelen Produktions-Builds). Er wurde mit Zustimmung des Nutzers beendet und neu gestartet; der erste Lauf dagegen (4/4 rot) ist verworfen.
 
 ### Not Verified In This Run
 
-- [!] AC-4 Kartenliste am Handy, Anruf und Mailprogramm – kein Browser/Viewport; nur Markup belegt
+- [!] AC-4 Kartenliste am Handy, Anruf und Mailprogramm – kein Browser/Viewport; nur Markup belegt. **Nachtrag `/e2e-tests`:** Karten, Link-Ziele und Tippen aufs Detail sind inzwischen in Chromium bei 360 px belegt. Dass ein echtes Handy wählt bzw. das Mailprogramm öffnet, bleibt offen
 - [!] AC-12 Rückfrage bei ungespeicherten Änderungen im Mieterdetail – Browserverhalten; nur Verdrahtung belegt
 - [!] Klickwege in AC-2, AC-5, AC-6, AC-11, AC-17, AC-18 (Spaltenkopf, Doppelklick, Datei → Neu…, Dialogknöpfe) – nur Komponententests und Code, nicht im Browser geklickt
 - [!] AC-3 Anzahl in der Statusleiste und AC-20 Text „Diese Seite gibt es nicht.“ – setzt erst der Browser; Komponententest bzw. 404-Fallback und Titel belegt
@@ -242,12 +276,25 @@ Angewendet: SEC-01, SEC-02, SEC-03, SEC-05, SEC-06 aus `docs/kit/guides/security
   3. Erwartet: `tel:+498912340` (so vor dem Fix)
   4. Tatsächlich: `tel:+49891234` – eine Ziffer fehlt (Laufzeitprobe); ebenso „+49 89 (0)1234“ → `tel:+49891234` (vorher `+498901234`)
 
+#### BUG-6: Löschen aus der Liste meldet kein Laden – mehrere Sekunden „Bereit“ ohne Fortschrittsbalken
+- **Severity:** Low
+- **Status:** Deferred (Vorschlag, gefunden bei `/e2e-tests`, 2026-11-27)
+- **Class:** Server-Aufrufe aus einer Liste melden das Laden nicht an den Rahmen (`docs/app-shell.md:61`: „das Feature meldet Laden über die Rahmen-Schnittstelle“). Das Detail tut es (`mieter-detail.tsx:240`, `ladenBeginnen`), die Liste nicht.
+- **Control / AC:** AC-17 (Löschen), Seitenmuster des App-Rahmens (PROJ-2)
+- **Sweep:** `for f in $(grep -l "Loeschen(" src/features/*/components/*-liste.tsx); do echo "$f $(grep -c ladenBeginnen $f)"; done` — 2 Treffer mit 0: `src/features/mieter/components/mieter-liste.tsx:56` und `src/features/wohnungen/components/wohnungen-liste.tsx:69` (gleiche Lücke in PROJ-3)
+- **Steps to Reproduce:**
+  1. `/mieter`, einen Mieter markieren, „Löschen“ → „Löschen“ bestätigen
+  2. Statusleiste beobachten, solange der Server antwortet (im Dev 0,5–6 s, unter Last länger)
+  3. Erwartet: Fortschrittsbalken und „Bitte warten…“, danach „Mieter gelöscht.“
+  4. Tatsächlich: „Bereit“ ohne Fortschrittsbalken bis zur Antwort; der Nutzer sieht keine Rückmeldung (ein zweites Löschen wäre harmlos, es gilt als erledigt)
+
 ### Summary
 - **Acceptance Criteria:** 24/26 bestanden, 2 NOT VERIFIED (AC-4, AC-12 – Browser); Edge Cases 6/6 bestanden (EC-3 Statusleisten-Hinweis nicht prüfbar). Re-Verifikation: Anruf-Ziel von AC-4 für die üblichen Schreibweisen bestätigt.
-- **Bugs Found:** 5 (0 critical, 0 high, 1 medium, 4 low)
+- **Bugs Found:** 6 (0 critical, 0 high, 1 medium, 5 low)
   - Fixed: 1 (BUG-1)
   - Open: 0
-  - Deferred: 4 (BUG-2, BUG-3 vom Nutzer bestätigt; BUG-4, BUG-5 aus der Re-Verifikation)
+  - Deferred: 5 (BUG-2, BUG-3 vom Nutzer bestätigt; BUG-4, BUG-5 aus der Re-Verifikation; BUG-6 aus `/e2e-tests`, Vorschlag)
+- **E2E:** 4 kritische Abläufe in Chromium, alle grün (AC-2, AC-4–AC-11, AC-17, AC-20, AC-23, AC-25)
 - **Security:** 10 Prüfbereiche belegt (28 Einzelprüfungen der Sicherheits-Lane, erster Lauf) plus Link-Ziel-Prüfung des Diffs; 6 NOT VERIFIED:
   - Rate Limiting
   - Brute Force (entfällt)
@@ -256,6 +303,6 @@ Angewendet: SEC-01, SEC-02, SEC-03, SEC-05, SEC-06 aus `docs/kit/guides/security
   - Header auf Vercel
 - **Regression:** keine durch PROJ-5 verursacht. Suite in der Re-Verifikation 1.111/1.111.
 - **Production Ready:** YES – kein Critical/High-Bug, kein Open-Bug. Die NOT-VERIFIED-Punkte, vor allem die Handy-Darstellung (AC-4) und die Rückfrage bei ungespeicherten Änderungen (AC-12), bleiben offen.
-- **Recommendation:** Approved. Optional `/e2e-tests PROJ-5`; die vier Deferred-Fehler später gesammelt mit `/build PROJ-5 deferred`.
+- **Recommendation:** Approved. Die fünf Deferred-Fehler später gesammelt mit `/build PROJ-5 deferred`.
 
 > „Production Ready: YES“ heißt *keine Critical/High-Bugs* – nicht, dass alles geprüft wurde. Die NOT-VERIFIED-Punkte oben sind weiter offen und brauchen einen Menschen oder `/e2e-tests`.
