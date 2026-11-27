@@ -4,12 +4,9 @@ import {
   anschriftText,
   anzahlText,
   bemessungsgrundlageCent,
-  datumText,
   detailKopf,
-  euroText,
   fehlendeAngaben,
   flaecheText,
-  heuteBerlin,
   istGeplant,
   istVerkauft,
   listeSortieren,
@@ -21,18 +18,6 @@ import {
 } from './wohnung.rules'
 
 const STICHTAG = '2026-11-22'
-
-describe('heuteBerlin', () => {
-  it('uses the Berlin calendar day shortly after midnight (server in UTC)', () => {
-    // 23:30 UTC on 21 Nov = 00:30 on 22 Nov in Berlin (CET, UTC+1)
-    expect(heuteBerlin(new Date('2026-11-21T23:30:00Z'))).toBe('2026-11-22')
-  })
-
-  it('respects summer time (UTC+2)', () => {
-    expect(heuteBerlin(new Date('2026-06-30T22:10:00Z'))).toBe('2026-07-01')
-    expect(heuteBerlin(new Date('2026-06-30T21:50:00Z'))).toBe('2026-06-30')
-  })
-})
 
 describe('current fee advance (AC-25, EC-4, EC-8)', () => {
   const liste = [
@@ -181,12 +166,6 @@ describe('building basis (AC-14)', () => {
 })
 
 describe('display formats', () => {
-  it('formats money in German with two decimals', () => {
-    expect(euroText(123456)).toBe('1.234,56 €')
-    expect(euroText(0)).toBe('0,00 €')
-    expect(euroText(null)).toBe('–')
-  })
-
   it('formats areas, percentages, addresses and dates', () => {
     expect(flaecheText(6250)).toBe('62,5 m²')
     expect(flaecheText(null)).toBe('–')
@@ -194,8 +173,6 @@ describe('display formats', () => {
     expect(anschriftText({ strasse: 'Musterstraße 5', plz: '12345', ort: 'Musterstadt' })).toBe(
       'Musterstraße 5, 12345 Musterstadt'
     )
-    expect(datumText('2026-01-05')).toBe('05.01.2026')
-    expect(datumText(null)).toBe('–')
     expect(detailKopf({ bezeichnung: 'WE 03', strasse: 'Musterstraße 5' })).toBe('WE 03 – Musterstraße 5')
   })
 

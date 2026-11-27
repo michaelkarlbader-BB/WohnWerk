@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { cn } from '@/lib/utils'
 import { euroGanzText, type Plan, type PlanZeile } from '../abschreibung.rules'
-import { euroText, prozentText } from '../wohnung.rules'
+import { prozentText } from '../wohnung.rules'
+import { euroText } from '@/lib/betrag-datum.rules'
 
 const KOPF = '[&>th]:edge-raised [&>th]:whitespace-nowrap [&>th]:bg-background [&>th]:px-2 [&>th]:font-bold'
 

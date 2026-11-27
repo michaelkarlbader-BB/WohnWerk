@@ -3,7 +3,7 @@
 import type { ComponentProps } from 'react'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
-import { dezimalLesen, dezimalText } from '../wohnung.schema'
+import { dezimalLesen, dezimalText } from '@/lib/betrag-datum.rules'
 
 type BetragFeldProps = Omit<ComponentProps<typeof Input>, 'value' | 'onChange' | 'type' | 'inputMode'> & {
   value: string

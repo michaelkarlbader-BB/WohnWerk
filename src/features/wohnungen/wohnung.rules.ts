@@ -1,6 +1,8 @@
-// Pure rules of PROJ-3 (apartments): no imports, the reference date is always an input.
+// Pure rules of PROJ-3 (apartments): only pure imports, the reference date is always an input.
 // Money is whole cents, areas and percentages are whole hundredths, rooms whole tenths -
 // nothing here calculates with floating-point fractions (design.md → Datenmodell).
+
+import type { Datum } from '@/lib/betrag-datum.rules'
 
 // ---- Domain types -----------------------------------------------------------------------
 
@@ -11,8 +13,7 @@ export type AbrechnungsErgebnis = 'nachzahlung' | 'rueckzahlung'
 /** PROJ-4 AC-1: bought, or built as owner-builder (Bauherr). */
 export type Erwerbsart = 'kauf' | 'herstellung'
 
-/** Calendar date as `YYYY-MM-DD`. */
-export type Datum = string
+export type { Datum }
 
 export type Miteigentuemer = { id: string; name: string; anteilHundertstel: number }
 export type Vorauszahlung = { id: string; gueltigAb: Datum; monatCent: number }
@@ -110,17 +111,6 @@ export const AFA_MODELLE: readonly { wert: AfaModell; beschriftung: string }[] =
 
 // ---- Today, current fee, sold --------------------------------------------------------------
 
-/** Today's calendar date in Europe/Berlin for a point in time (the server runs in UTC). */
-export function heuteBerlin(zeitpunkt: Date): Datum {
-  // en-CA formats as YYYY-MM-DD.
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Europe/Berlin',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(zeitpunkt)
-}
-
 /** AC-25, EC-4, EC-8: the advance with the latest "valid from" that is not after the reference date. */
 export function aktuelleVorauszahlung<T extends Pick<Vorauszahlung, 'gueltigAb'>>(
   liste: readonly T[],
@@ -212,11 +202,6 @@ function hundertstelText(wert: number, festeStellen = false): string {
   return (festeStellen ? ZAHL_2 : ZAHL_BIS_2).format(wert / 100)
 }
 
-/** 123456 → "1.234,56 €"; null → "–". */
-export function euroText(cent: number | null): string {
-  return cent === null ? '–' : `${hundertstelText(cent, true)} €`
-}
-
 /** 6250 → "62,5 m²"; null → "–". */
 export function flaecheText(hundertstel: number | null): string {
   return hundertstel === null ? '–' : `${hundertstelText(hundertstel)} m²`
@@ -230,13 +215,6 @@ export function prozentText(hundertstel: number): string {
 /** "Musterstraße 5, 12345 Musterstadt". */
 export function anschriftText(w: Pick<WohnungEingabe, 'strasse' | 'plz' | 'ort'>): string {
   return `${w.strasse}, ${w.plz} ${w.ort}`
-}
-
-/** "2026-11-22" → "22.11.2026"; null → "–". */
-export function datumText(datum: Datum | null): string {
-  if (!datum) return '–'
-  const [jahr, monat, tag] = datum.split('-')
-  return `${tag}.${monat}.${jahr}`
 }
 
 /** Header of the detail (AC-10): "<Bezeichnung> – <Straße mit Hausnummer>". */

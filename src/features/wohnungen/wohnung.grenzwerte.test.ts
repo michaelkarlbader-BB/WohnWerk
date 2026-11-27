@@ -7,12 +7,12 @@
 import { describe, expect, it } from 'vitest'
 import {
   abrechnungSchema,
-  dezimalLesen,
   leeresFormular,
   wohnungSchema,
   type WohnungFormular,
 } from './wohnung.schema'
 import { bemessungsgrundlageCent } from './wohnung.rules'
+import { dezimalLesen } from '@/lib/betrag-datum.rules'
 
 const JAHR = 2026
 const schema = wohnungSchema(JAHR)

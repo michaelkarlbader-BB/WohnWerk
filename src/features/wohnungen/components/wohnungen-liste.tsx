@@ -12,7 +12,6 @@ import { wohnungLoeschen } from '../wohnung.actions'
 import {
   anschriftText,
   anzahlText,
-  euroText,
   flaecheText,
   listeSortieren,
   listenZeile,
@@ -24,6 +23,7 @@ import {
 } from '../wohnung.rules'
 import { Rueckfrage } from '@/components/formular/rueckfrage'
 import { loeschFrage } from './rueckfrage'
+import { euroText } from '@/lib/betrag-datum.rules'
 
 const SPALTEN: readonly { spalte: Sortierspalte; titel: string; zahl?: boolean }[] = [
   { spalte: 'bezeichnung', titel: 'Bezeichnung' },

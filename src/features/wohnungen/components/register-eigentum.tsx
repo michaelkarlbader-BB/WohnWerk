@@ -8,12 +8,13 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { prozentText } from '../wohnung.rules'
-import { dezimalLesen, miteigentuemerSchema, type MiteigentuemerFormular, type WohnungFormular } from '../wohnung.schema'
+import { miteigentuemerSchema, type MiteigentuemerFormular, type WohnungFormular } from '../wohnung.schema'
 import { BetragFeld } from './betrag-feld'
 import { FeldZeile, fehlerAttribute } from '@/components/formular/feld-zeile'
 import { Rueckfrage } from '@/components/formular/rueckfrage'
 import { ZahlFeld, feldId } from './formular-feld'
 import { EintragDialog } from './rueckfrage'
+import { dezimalLesen } from '@/lib/betrag-datum.rules'
 
 type Bearbeitung = { index: number | null; werte: MiteigentuemerFormular; fehler: Record<string, string> }
 

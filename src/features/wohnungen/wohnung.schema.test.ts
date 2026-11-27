@@ -3,8 +3,6 @@ import {
   MELDUNG,
   abrechnungSchema,
   alsFormular,
-  dezimalLesen,
-  dezimalText,
   leeresFormular,
   miteigentuemerSchema,
   vorauszahlungSchema,
@@ -37,32 +35,6 @@ function fehler(werte: WohnungFormular): Record<string, string> {
   for (const issue of ergebnis.error.issues) liste[issue.path.join('.')] ??= issue.message
   return liste
 }
-
-describe('German decimals', () => {
-  it('reads German notation into whole units without floating point', () => {
-    expect(dezimalLesen('1.234,56', 2)).toEqual({ ok: true, wert: 123456 })
-    expect(dezimalLesen('1234,5', 2)).toEqual({ ok: true, wert: 123450 })
-    expect(dezimalLesen(' 62 ', 2)).toEqual({ ok: true, wert: 6200 })
-    expect(dezimalLesen('0,29', 2)).toEqual({ ok: true, wert: 29 }) // 0.29 * 100 = 28.999… in floats
-    expect(dezimalLesen('2,5', 1)).toEqual({ ok: true, wert: 25 })
-    expect(dezimalLesen('', 2)).toEqual({ ok: true, wert: null })
-  })
-
-  it('rejects wrong formats, too many decimals and negative values', () => {
-    expect(dezimalLesen('1,234.56', 2)).toEqual({ ok: false, fehler: 'format' })
-    expect(dezimalLesen('12.34', 2)).toEqual({ ok: false, fehler: 'format' })
-    expect(dezimalLesen('abc', 2)).toEqual({ ok: false, fehler: 'format' })
-    expect(dezimalLesen('1,234', 2)).toEqual({ ok: false, fehler: 'stellen' })
-    expect(dezimalLesen('-5', 2)).toEqual({ ok: false, fehler: 'negativ' })
-  })
-
-  it('writes whole units back as German text', () => {
-    expect(dezimalText(123456, 2)).toBe('1.234,56')
-    expect(dezimalText(6250, 2, false)).toBe('62,5')
-    expect(dezimalText(25, 1, false)).toBe('2,5')
-    expect(dezimalText(null, 2)).toBe('')
-  })
-})
 
 describe('required fields (AC-7, AC-8, EC-9)', () => {
   it('accepts an apartment with only name and address', () => {

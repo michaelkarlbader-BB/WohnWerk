@@ -4,11 +4,10 @@
 import type { PlanEingabe } from './abschreibung.rules'
 import {
   bemessungAusFormular,
-  dezimalLesen,
   geltendeFelder,
-  gueltigesDatum,
   type WohnungFormular,
 } from './wohnung.schema'
+import { dezimalLesen, gueltigesDatum } from '@/lib/betrag-datum.rules'
 
 /** Readable value in whole units, null when empty; `undefined` when it cannot be read. */
 function lesen(text: string, stellen: number): number | null | undefined {

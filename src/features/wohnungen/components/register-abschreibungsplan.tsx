@@ -14,11 +14,12 @@ import {
   type Plan,
 } from '../abschreibung.rules'
 import { planEingabeAusFormular } from '../abschreibung.schema'
-import { AFA_MODELLE, datumText, euroText, flaecheText, type Erwerbsart } from '../wohnung.rules'
-import { dezimalLesen, geltendeFelder, type WohnungFormular } from '../wohnung.schema'
+import { AFA_MODELLE, flaecheText, type Erwerbsart } from '../wohnung.rules'
+import { geltendeFelder, type WohnungFormular } from '../wohnung.schema'
 import { AbschreibungsplanTabelle } from './abschreibungsplan-tabelle'
 import { FeldZeile } from '@/components/formular/feld-zeile'
 import { DatumFeld, TextFeld, ZahlFeld, feldId } from './formular-feld'
+import { datumText, dezimalLesen, euroText } from '@/lib/betrag-datum.rules'
 
 const ERWERBSARTEN: readonly [Erwerbsart, string][] = [
   ['kauf', 'Kauf'],

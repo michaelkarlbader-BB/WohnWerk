@@ -5,10 +5,11 @@ import { GroupBox } from '@/components/retro/window'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
-import { AFA_MODELLE, euroText } from '../wohnung.rules'
+import { AFA_MODELLE } from '../wohnung.rules'
 import { bemessungAusFormular, type WohnungFormular } from '../wohnung.schema'
 import { FeldZeile } from '@/components/formular/feld-zeile'
 import { DatumFeld, TextFeld, ZahlFeld, feldId } from './formular-feld'
+import { euroText } from '@/lib/betrag-datum.rules'
 
 function GrundanteilArt() {
   const { control } = useFormContext<WohnungFormular>()

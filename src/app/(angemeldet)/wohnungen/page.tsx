@@ -4,7 +4,7 @@ import { seiteSchuetzen } from '@/features/konto/seite-schuetzen'
 import { WohnungenListe } from '@/features/wohnungen/components/wohnungen-liste'
 import { wohnungenLesen } from '@/features/wohnungen/wohnung.data'
 import { fehlerCode } from '@/lib/fehler-code'
-import { heuteBerlin } from '@/features/wohnungen/wohnung.rules'
+import { heuteBerlin } from '@/lib/betrag-datum.rules'
 
 // AC-35: the tab title is only the area's label, never a record value.
 export const metadata: Metadata = { title: tabTitel('wohnungen') }

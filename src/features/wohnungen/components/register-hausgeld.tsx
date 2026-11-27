@@ -7,11 +7,10 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
-import { aktuelleVorauszahlung, datumText, euroText, istGeplant } from '../wohnung.rules'
+import { aktuelleVorauszahlung, istGeplant } from '../wohnung.rules'
 import {
   MELDUNG,
   abrechnungSchema,
-  dezimalLesen,
   vorauszahlungSchema,
   type AbrechnungFormular,
   type VorauszahlungFormular,
@@ -21,6 +20,7 @@ import { BetragFeld } from './betrag-feld'
 import { FeldZeile, fehlerAttribute } from '@/components/formular/feld-zeile'
 import { Rueckfrage } from '@/components/formular/rueckfrage'
 import { EintragDialog } from './rueckfrage'
+import { datumText, dezimalLesen, euroText } from '@/lib/betrag-datum.rules'
 
 type Bearbeitung<T> = { index: number | null; werte: T; fehler: Record<string, string> }
 

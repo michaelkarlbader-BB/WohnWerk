@@ -6,7 +6,7 @@ import { seiteSchuetzen } from '@/features/konto/seite-schuetzen'
 import { WohnungDetail } from '@/features/wohnungen/components/wohnung-detail'
 import { istUuid, wohnungLesen } from '@/features/wohnungen/wohnung.data'
 import { fehlerCode } from '@/lib/fehler-code'
-import { heuteBerlin } from '@/features/wohnungen/wohnung.rules'
+import { heuteBerlin } from '@/lib/betrag-datum.rules'
 
 type Props = { params: Promise<{ id: string }> }
 

@@ -11,6 +11,7 @@ import type {
   GrundanteilArt,
   WohnungEingabe,
 } from './wohnung.rules'
+import { dezimalLesen, dezimalText, gueltigesDatum } from '@/lib/betrag-datum.rules'
 
 // ---- Form values ---------------------------------------------------------------------------
 
@@ -127,44 +128,6 @@ export const MELDUNG = {
 
 export const BETRAG_MAX_CENT = 99_999_999_999
 
-export type DezimalErgebnis =
-  | { ok: true; wert: number | null }
-  | { ok: false; fehler: 'format' | 'stellen' | 'negativ' }
-
-const ZAHL = /^(-)?(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d+))?$/
-
-/**
- * Reads "1.234,56", "1234,5" or "62" as a whole number of 10^-stellen units, without floating
- * point: ("1.234,56", 2) → 123456. Empty → null. Thousands separators only in groups of three.
- */
-export function dezimalLesen(text: string, stellen: number): DezimalErgebnis {
-  const wert = text.trim()
-  if (wert === '') return { ok: true, wert: null }
-  const treffer = ZAHL.exec(wert)
-  if (!treffer) return { ok: false, fehler: 'format' }
-  const [, minus, ganz, nachkomma = ''] = treffer
-  if (nachkomma.length > stellen) return { ok: false, fehler: 'stellen' }
-  const zahl = Number(ganz.replaceAll('.', '') + nachkomma.padEnd(stellen, '0'))
-  if (!Number.isSafeInteger(zahl)) return { ok: false, fehler: 'format' }
-  if (minus && zahl !== 0) return { ok: false, fehler: 'negativ' }
-  return { ok: true, wert: zahl }
-}
-
-const ANZEIGE = [0, 1, 2].map(
-  (stellen) => new Intl.NumberFormat('de-DE', { minimumFractionDigits: stellen, maximumFractionDigits: stellen })
-)
-const ANZEIGE_FREI = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 0, maximumFractionDigits: 2 })
-
-/**
- * Whole units back to German input text: (123456, 2) → "1.234,56". `fest`: always all decimals
- * (money); otherwise only the needed ones ("62,5"). Null → "".
- */
-export function dezimalText(wert: number | null, stellen: number, fest = true): string {
-  if (wert === null) return ''
-  const zahl = wert / 10 ** stellen
-  return fest ? ANZEIGE[stellen].format(zahl) : ANZEIGE_FREI.format(zahl)
-}
-
 /** AC-14: building basis from the values as typed; "–" while price or land share is missing or invalid. */
 export function bemessungAusFormular(
   werte: Pick<WohnungFormular, 'kaufpreis' | 'nebenkosten' | 'grundanteilArt' | 'grundanteil'>
@@ -229,16 +192,6 @@ function text(max: number, fehltMeldung?: string, zuLangMeldung?: string) {
     if (fehltMeldung && t === '') ctx.addIssue({ code: 'custom', message: fehltMeldung })
     if (t.length > max) ctx.addIssue({ code: 'custom', message: zuLangMeldung ?? MELDUNG.zuLang(max) })
   })
-}
-
-const DATUM = /^\d{4}-\d{2}-\d{2}$/
-
-/** Real calendar date as `YYYY-MM-DD`. */
-export function gueltigesDatum(wert: string): boolean {
-  if (!DATUM.test(wert)) return false
-  const [j, m, t] = wert.split('-').map(Number)
-  const d = new Date(Date.UTC(j, m - 1, t))
-  return d.getUTCFullYear() === j && d.getUTCMonth() === m - 1 && d.getUTCDate() === t
 }
 
 function datum({ pflicht = false } = {}) {

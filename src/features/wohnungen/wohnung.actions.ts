@@ -11,8 +11,8 @@ import { zugangPruefen } from '@/features/konto/zugang'
 import { fehlerCode } from '@/lib/fehler-code'
 import { createClient } from '@/lib/supabase/server'
 import * as daten from './wohnung.data'
-import { heuteBerlin } from './wohnung.rules'
 import { MELDUNG, wohnungSchema, type WohnungFormular } from './wohnung.schema'
+import { heuteBerlin } from '@/lib/betrag-datum.rules'
 
 export type AktionsCode = daten.SpeicherCode | 'eingabe' | 'nicht_angemeldet' | 'dienst_nicht_erreichbar'
 

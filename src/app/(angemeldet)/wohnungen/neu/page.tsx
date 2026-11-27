@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import { tabTitel } from '@/components/rahmen/navigation.rules'
 import { seiteSchuetzen } from '@/features/konto/seite-schuetzen'
 import { WohnungDetail } from '@/features/wohnungen/components/wohnung-detail'
-import { heuteBerlin } from '@/features/wohnungen/wohnung.rules'
+import { heuteBerlin } from '@/lib/betrag-datum.rules'
 
 // AC-35: the tab title is only the area's label.
 export const metadata: Metadata = { title: tabTitel('wohnungen') }
