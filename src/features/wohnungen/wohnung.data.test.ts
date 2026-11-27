@@ -102,7 +102,12 @@ describe.skipIf(!BEREIT)('apartments in the Dev database', () => {
   let b: SupabaseClient // QA account 2 - stranger
 
   async function aufraeumen(client: SupabaseClient) {
+    // PROJ-6: leases protect their apartment - remove leases of test apartments first.
+    const { data } = await client.from('apartments').select('id').like('name', `${PRAEFIX}%`)
+    const wohnungen = (data ?? []).map((w) => w.id as string)
+    if (wohnungen.length) await client.from('leases').delete().in('apartment_id', wohnungen)
     await client.from('apartments').delete().like('name', `${PRAEFIX}%`)
+    await client.from('tenants').delete().like('last_name', `${PRAEFIX}%`)
   }
 
   /** Acts as `client` for the data module. */
@@ -451,7 +456,31 @@ describe.skipIf(!BEREIT)('apartments in the Dev database', () => {
       const { data } = await a.from(tabelle).select('id').eq('apartment_id', neueId)
       expect(data, tabelle).toEqual([])
     }
-    await expect(wohnungLoeschen(neueId)).resolves.toBeUndefined()
+    await expect(wohnungLoeschen(neueId)).resolves.toBe('geloescht')
+  })
+
+  it('refuses to delete an apartment with a lease and changes nothing (PROJ-6 AC-29, EC-6)', async () => {
+    const neueId = await anlegen()
+    const mieterId = id()
+    const vertragId = id()
+    expect((await a.from('tenants').insert({ id: mieterId, last_name: `${PRAEFIX}Mieter` })).error).toBeNull()
+    const { data } = await a.rpc('save_lease', {
+      p_neu: true,
+      p_id: vertragId,
+      p_version: 0,
+      p_daten: { apartment_id: neueId, start_date: '2024-01-01' },
+      p_mieter: [mieterId],
+      p_bestandteile: [{ kind: 'kaltmiete', monthly_cents: 50000, position: 0 }],
+    })
+    expect(data).toEqual({ ergebnis: 'ok', version: 1 })
+
+    expect(await wohnungLoeschen(neueId)).toBe('hat_vertraege')
+    expect((await wohnungLesen(neueId))?.version).toBe(1)
+    expect((await a.from('leases').select('id').eq('id', vertragId)).data).toHaveLength(1)
+
+    // Without the lease the apartment can go.
+    await a.from('leases').delete().eq('id', vertragId)
+    expect(await wohnungLoeschen(neueId)).toBe('geloescht')
   })
 })
 

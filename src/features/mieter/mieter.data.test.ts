@@ -297,7 +297,52 @@ describe.skipIf(!BEREIT)('tenants in the Dev database', () => {
     const neueId = await anlegen()
     await mieterLoeschen(neueId)
     expect(await mieterLesen(neueId)).toBeNull()
-    await expect(mieterLoeschen(neueId)).resolves.toBeUndefined()
+    await expect(mieterLoeschen(neueId)).resolves.toBe('geloescht')
+  })
+
+  it('refuses to delete a tenant on a lease; removed from the lease it can go (PROJ-6 AC-32, EC-6)', async () => {
+    const neueId = await anlegen()
+    const zweiterId = await anlegen()
+    const wohnungId = id()
+    const vertragId = id()
+    const wohnung = await a.from('apartments').insert({
+      id: wohnungId,
+      name: `${PRAEFIX}${wohnungId.slice(0, 8)}`,
+      street: 'Teststr. 1',
+      postal_code: '12345',
+      city: 'Teststadt',
+    })
+    expect(wohnung.error).toBeNull()
+    try {
+      const { data } = await a.rpc('save_lease', {
+      p_neu: true,
+      p_id: vertragId,
+      p_version: 0,
+      p_daten: { apartment_id: wohnungId, start_date: '2024-01-01' },
+      p_mieter: [neueId, zweiterId],
+      p_bestandteile: [{ kind: 'kaltmiete', monthly_cents: 50000, position: 0 }],
+    })
+      expect(data).toEqual({ ergebnis: 'ok', version: 1 })
+
+      expect(await mieterLoeschen(neueId)).toBe('hat_vertraege')
+      expect((await mieterLesen(neueId))?.version).toBe(1)
+
+      // Only the second tenant stays on the lease - the first one can go now.
+      const ohne = await a.rpc('save_lease', {
+        p_neu: false,
+        p_id: vertragId,
+        p_version: 1,
+        p_daten: { apartment_id: wohnungId, start_date: '2024-01-01' },
+        p_mieter: [zweiterId],
+        p_bestandteile: [{ kind: 'kaltmiete', monthly_cents: 50000, position: 0 }],
+      })
+      expect(ohne.data).toEqual({ ergebnis: 'ok', version: 2 })
+      expect(await mieterLoeschen(neueId)).toBe('geloescht')
+      expect(await mieterLoeschen(zweiterId)).toBe('hat_vertraege')
+    } finally {
+      await a.from('leases').delete().eq('id', vertragId)
+      await a.from('apartments').delete().eq('id', wohnungId)
+    }
   })
 })
 

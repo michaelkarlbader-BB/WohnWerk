@@ -157,11 +157,19 @@ export async function mieterSpeichern(auftrag: {
   })
 }
 
-/** Deletes an own tenant. Already gone (or not own) counts as done (AC-17). */
-export async function mieterLoeschen(id: string): Promise<void> {
-  if (!istUuid(id)) return
+export type LoeschErgebnis = 'geloescht' | 'hat_vertraege'
+
+/**
+ * Deletes an own tenant. Already gone (or not own) counts as done (AC-17). A tenant on a lease is
+ * protected by the database ("Löschen verhindert", PROJ-6 AC-32); the reference from the lease
+ * only ever points to an own tenant (AC-36).
+ */
+export async function mieterLoeschen(id: string): Promise<LoeschErgebnis> {
+  if (!istUuid(id)) return 'geloescht'
   return zugriff('mieterLoeschen', async (supabase) => {
     const { error } = await supabase.from('tenants').delete().eq('id', id)
+    if (error?.code === '23503') return 'hat_vertraege'
     if (error) throw new DatenFehler('mieterLoeschen failed', error)
+    return 'geloescht'
   })
 }

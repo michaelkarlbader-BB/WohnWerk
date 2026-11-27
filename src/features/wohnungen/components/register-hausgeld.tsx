@@ -16,7 +16,7 @@ import {
   type VorauszahlungFormular,
   type WohnungFormular,
 } from '../wohnung.schema'
-import { BetragFeld } from './betrag-feld'
+import { BetragFeld } from '@/components/formular/betrag-feld'
 import { FeldZeile, fehlerAttribute } from '@/components/formular/feld-zeile'
 import { Rueckfrage } from '@/components/formular/rueckfrage'
 import { EintragDialog } from './rueckfrage'

@@ -20,7 +20,9 @@ export type SpeichernErgebnis =
   | { ok: false; code: 'name_vorhanden'; name: string }
   | { ok: false; code: AktionsCode; feldFehler?: Record<string, string> }
 
-export type LoeschenErgebnis = { ok: true } | { ok: false; code: 'nicht_angemeldet' | 'dienst_nicht_erreichbar' }
+export type LoeschenErgebnis =
+  | { ok: true }
+  | { ok: false; code: 'nicht_angemeldet' | 'dienst_nicht_erreichbar' | 'hat_vertraege' }
 
 const BEREICH = 'mieter'
 
@@ -93,12 +95,15 @@ export async function mieterSpeichern(auftrag: unknown): Promise<SpeichernErgebn
 export async function mieterLoeschen(id: unknown): Promise<LoeschenErgebnis> {
   if (!(await hatZugang())) return { ok: false, code: 'nicht_angemeldet' }
   if (typeof id !== 'string' || !daten.istUuid(id)) return { ok: true }
+  let ergebnis: daten.LoeschErgebnis
   try {
-    await daten.mieterLoeschen(id)
+    ergebnis = await daten.mieterLoeschen(id)
   } catch (fehler) {
     protokollieren('Löschen', id, fehlerCode(fehler))
     return { ok: false, code: 'dienst_nicht_erreichbar' }
   }
+  // PROJ-6 AC-32: a tenant on a lease stays - an expected refusal, nothing changed, nothing to log.
+  if (ergebnis === 'hat_vertraege') return { ok: false, code: 'hat_vertraege' }
   revalidatePath('/mieter')
   return { ok: true }
 }

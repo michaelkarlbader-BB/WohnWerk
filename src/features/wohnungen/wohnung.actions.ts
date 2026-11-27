@@ -20,7 +20,9 @@ export type SpeichernErgebnis =
   | { ok: true; version: number }
   | { ok: false; code: AktionsCode; feldFehler?: Record<string, string> }
 
-export type LoeschenErgebnis = { ok: true } | { ok: false; code: 'nicht_angemeldet' | 'dienst_nicht_erreichbar' }
+export type LoeschenErgebnis =
+  | { ok: true }
+  | { ok: false; code: 'nicht_angemeldet' | 'dienst_nicht_erreichbar' | 'hat_vertraege' }
 
 const BEREICH = 'wohnungen'
 
@@ -105,16 +107,21 @@ export async function wohnungSpeichern(auftrag: unknown): Promise<SpeichernErgeb
   return { ok: false, code: ergebnis.code }
 }
 
-/** AC-29: deletes the apartment with all entries; already gone counts as done. */
+/**
+ * AC-29: deletes the apartment with all entries; already gone counts as done. PROJ-6 AC-29: an
+ * apartment with leases stays - an expected refusal, nothing changed, nothing to log.
+ */
 export async function wohnungLoeschen(id: unknown): Promise<LoeschenErgebnis> {
   if (!(await hatZugang())) return { ok: false, code: 'nicht_angemeldet' }
   if (typeof id !== 'string' || !daten.istUuid(id)) return { ok: true }
+  let ergebnis: daten.LoeschErgebnis
   try {
-    await daten.wohnungLoeschen(id)
+    ergebnis = await daten.wohnungLoeschen(id)
   } catch (fehler) {
     await protokollieren('Löschen', id, fehlerCode(fehler))
     return { ok: false, code: 'dienst_nicht_erreichbar' }
   }
+  if (ergebnis === 'hat_vertraege') return { ok: false, code: 'hat_vertraege' }
   revalidatePath('/wohnungen')
   return { ok: true }
 }

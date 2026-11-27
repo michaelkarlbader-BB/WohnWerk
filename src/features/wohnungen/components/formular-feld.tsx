@@ -8,7 +8,7 @@ import { useController, useFormContext, type FieldPath } from 'react-hook-form'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import type { WohnungFormular } from '../wohnung.schema'
-import { BetragFeld } from './betrag-feld'
+import { BetragFeld } from '@/components/formular/betrag-feld'
 import { FeldZeile, fehlerAttribute } from '@/components/formular/feld-zeile'
 
 type Name = FieldPath<WohnungFormular>

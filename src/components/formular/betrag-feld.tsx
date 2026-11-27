@@ -1,4 +1,5 @@
 'use client'
+// Shared by the area features (PROJ-3, PROJ-6): moved from src/features/wohnungen/components/ with PROJ-6.
 
 import type { ComponentProps } from 'react'
 import { Input } from '@/components/ui/input'

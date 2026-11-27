@@ -50,7 +50,7 @@ beforeEach(() => {
   h.zugang = { stufe: 'voll' }
   h.zugangFehler = false
   h.speichern.mockReset().mockResolvedValue({ ok: true, version: 2 })
-  h.loeschen.mockReset().mockResolvedValue(undefined)
+  h.loeschen.mockReset().mockResolvedValue('geloescht')
   h.revalidatePath.mockReset()
   protokoll = vi.spyOn(console, 'error').mockImplementation(() => {})
 })
@@ -172,6 +172,13 @@ describe('wohnungLoeschen', () => {
     h.zugang = { stufe: 'abgemeldet' }
     expect(await wohnungLoeschen(ID)).toEqual({ ok: false, code: 'nicht_angemeldet' })
     expect(h.loeschen).not.toHaveBeenCalled()
+  })
+
+  it('refuses while leases depend on it, changes nothing and logs nothing (PROJ-6 AC-29)', async () => {
+    h.loeschen.mockResolvedValue('hat_vertraege')
+    expect(await wohnungLoeschen(ID)).toEqual({ ok: false, code: 'hat_vertraege' })
+    expect(h.revalidatePath).not.toHaveBeenCalled()
+    expect(protokoll).not.toHaveBeenCalled()
   })
 
   it('treats a malformed id as already gone', async () => {

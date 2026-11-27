@@ -299,11 +299,19 @@ export async function wohnungSpeichern(auftrag: {
   })
 }
 
-/** Deletes an own apartment with all entries. Already gone (or not own) counts as done. */
-export async function wohnungLoeschen(id: string): Promise<void> {
-  if (!istUuid(id)) return
+export type LoeschErgebnis = 'geloescht' | 'hat_vertraege'
+
+/**
+ * Deletes an own apartment with all entries. Already gone (or not own) counts as done. An
+ * apartment with leases is protected by the database ("Löschen verhindert", PROJ-6 AC-29): the
+ * reference from the lease only ever points to an own apartment (AC-36).
+ */
+export async function wohnungLoeschen(id: string): Promise<LoeschErgebnis> {
+  if (!istUuid(id)) return 'geloescht'
   return zugriff('wohnungLoeschen', async (supabase) => {
     const { error } = await supabase.from('apartments').delete().eq('id', id)
+    if (error?.code === '23503') return 'hat_vertraege'
     if (error) throw new DatenFehler('wohnungLoeschen failed', error)
+    return 'geloescht'
   })
 }
