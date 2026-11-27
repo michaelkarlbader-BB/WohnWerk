@@ -22,6 +22,7 @@ smell never becomes `Accepted`: it is a finding for `/security-check` or the own
 | ID | Status | Path | What | Why it matters | Severity | Owning features | Found (commit) | Resolved (commit) |
 |----|--------|------|------|----------------|----------|-----------------|----------------|-------------------|
 | TD-1 | Open | `tests/rahmen-handy.spec.ts:105` | E2E-Test „a long title is cut with …“ (Mobile Safari) wackelt: Er überschreibt den Titel per `textContent` direkt nach `goto`; rendert React unter Parallel-Last danach neu, ist das Element ersetzt und `boundingBox()` liefert `null`. Einmal rot im vollen Lauf am 2026-11-26, einzeln 3× grün | Ein wackelnder Test macht die E2E-Suite unzuverlässig und verdeckt echte Regressionen | Low | PROJ-2 | ef3d076 | |
+| TD-2 | Open | `src/features/wohnungen/components/register-abschreibungsplan.test.tsx:107` | Unit-Test „AC-13: suggests the switch year …“ rendert einen degressiven Plan ohne Wechseljahr (120 Zeilen, doppelt: Tabelle und Handy-Liste) und überschritt im vollen `npm run check` unter Last die 5-s-Grenze (5,18 s); einzeln 1,35 s, im zweiten Gesamtlauf grün (2026-11-27) | Ein Test an der Zeitgrenze macht die Abschlussprüfung zufällig rot. Verschwindet voraussichtlich mit PROJ-4 BUG-1 (kürzerer Plan); sonst Test verschlanken – die Grenze anheben nur mit Zustimmung (SEC-08) | Low | PROJ-4 | ad04d53 | |
 
 ## Archive (Resolved)
 _Moved here by `/cleanup`, one line each: ID, path, what, resolving commit._
