@@ -353,6 +353,45 @@ describe.skipIf(!BEREIT)('leases in the Dev database', () => {
     expect(nachher?.bestandteile).toHaveLength(1)
   })
 
+  // Class of BUG-1/BUG-2: overlap and uniqueness rules must not fire on a stranger's rows before the
+  // (ID, owner) reference does - otherwise the error code tells occupied periods and existing rows
+  // apart from free ones. Covers all five rules, including the two fee rules of PROJ-3 (AC-27).
+  it('answers a stranger\'s write against existing rows exactly like a missing reference (AC-35, AC-36)', async () => {
+    const w = await wohnung(a)
+    const m = await mieter(a)
+    const vertrag = await anlegen(eingabe(w, [m]))
+    const vorschuss = await a.from('apartment_fee_advances').insert({ apartment_id: w, valid_from: '2024-01-01', monthly_cents: 30000 })
+    expect(vorschuss.error).toBeNull()
+    const abrechnung = await a
+      .from('apartment_fee_settlements')
+      .insert({ apartment_id: w, settlement_year: 2024, result: 'nachzahlung', amount_cents: 1000 })
+    expect(abrechnung.error).toBeNull()
+
+    const versuche = {
+      ueberschneidung: await b.from('leases').insert({ id: id(), apartment_id: w, start_date: '2024-06-01' }),
+      kaltmiete: await b.from('lease_rent_items').insert({ lease_id: vertrag, kind: 'kaltmiete', monthly_cents: 1000 }),
+      vertragspartei: await b.from('lease_tenants').insert({ lease_id: vertrag, tenant_id: m }),
+      hausgeld: await b.from('apartment_fee_advances').insert({ apartment_id: w, valid_from: '2024-01-01', monthly_cents: 1 }),
+      jahresabrechnung: await b
+        .from('apartment_fee_settlements')
+        .insert({ apartment_id: w, settlement_year: 2024, result: 'nachzahlung', amount_cents: 1 }),
+    }
+    expect(Object.fromEntries(Object.entries(versuche).map(([name, { error }]) => [name, error?.code]))).toEqual({
+      ueberschneidung: '23503',
+      kaltmiete: '23503',
+      vertragspartei: '23503',
+      hausgeld: '23503',
+      jahresabrechnung: '23503',
+    })
+
+    // Moving an own lease onto the stranger's apartment answers the same way.
+    als(b)
+    const eigeneWohnung = await wohnung(b)
+    const eigenerVertrag = await anlegen(eingabe(eigeneWohnung, [await mieter(b)]))
+    const verschoben = await b.from('leases').update({ apartment_id: w }).eq('id', eigenerVertrag)
+    expect(verschoben.error?.code).toBe('23503')
+  })
+
   it('rejects invalid values on direct inserts (AC-19 – AC-23)', async () => {
     const w = await wohnung(a)
     const ungueltig = [
