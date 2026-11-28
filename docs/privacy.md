@@ -11,7 +11,7 @@
 **Anwendbares Recht:** DSGVO (EU/DE) inkl. BDSG, TDDDG, DDG – Regeln in `docs/law/gdpr.md`
 **Datenschutz-Stufe:** standard (`docs/PRD.md` → Rahmenbedingungen)
 **Verantwortlicher:** Michael Bader (Privatperson), Anschrift: siehe Impressum – ändert sich bei gewerblichem Angebot
-**Zuletzt geprüft:** 2026-11-28 (PROJ-7 bei der Spezifikation; davor PROJ-6 am 2026-11-27, PROJ-5 am 2026-11-26, PROJ-3 am 2026-11-18, PROJ-1, PROJ-2 am 2026-11-14)
+**Zuletzt geprüft:** 2026-11-28 (PROJ-8 und PROJ-7 bei der Spezifikation; davor PROJ-6 am 2026-11-27, PROJ-5 am 2026-11-26, PROJ-3 am 2026-11-18, PROJ-1, PROJ-2 am 2026-11-14)
 
 ---
 
@@ -29,6 +29,7 @@
 | Mieter verwalten (PROJ-5) | Anrede, Vor- und Nachname, Telefon, E-Mail, weitere Anschrift (z. B. nach dem Auszug), Freitext-Notiz – **kein** Geburtsdatum, **keine** Bankverbindung, keine Ausweis- oder Bonitätsdaten | Mieter des Nutzers (aktuelle, künftige, ehemalige) | Art. 6 Abs. 1 lit. b DSGVO aus Sicht des Nutzers als Vermieter (Durchführung und Abwicklung des Mietverhältnisses bzw. dessen Anbahnung); Betrieb von WohnWerk für den Nutzer: Art. 6 Abs. 1 lit. b (Nutzungsvertrag) | bis der Nutzer den Mieter oder sein Konto löscht (sofort); Kontaktdaten lassen sich jederzeit einzeln leeren. Kein automatisches Löschen: Der Nutzer ist als Vermieter Verantwortlicher für seine Mieterdaten und entscheidet selbst über deren Löschung (entschieden 2026-11-26) | Supabase, Vercel |
 | Mietverträge verwalten (PROJ-6) | Zuordnung Mieter ↔ Wohnung mit Mietbeginn/-ende und Vermietungszeitraum, Vertragsart (ggf. Indexausgangswert), Miete (Kaltmiete, Vorauszahlungen/Pauschalen, Zuschläge), Kaution (Betrag, Art, Eingang, Rückzahlung, Einbehalt), Freitext **Kautionskonto** (z. B. Bank und Kontonummer – kann ein Sparbuch des Mieters sein), Freitext-Notiz | Mieter des Nutzers (aktuelle, künftige, ehemalige) | Art. 6 Abs. 1 lit. b DSGVO aus Sicht des Nutzers als Vermieter (Durchführung und Abwicklung des Mietverhältnisses, Kautionsanlage nach § 551 BGB); Betrieb von WohnWerk für den Nutzer: Art. 6 Abs. 1 lit. b (Nutzungsvertrag) | bis der Nutzer den Vertrag oder sein Konto löscht (sofort, mit Miete, Kaution und Mieterzuordnung); Wohnung und Mieter mit Vertrag sind gegen Löschen gesperrt; einzelne Angaben lassen sich jederzeit leeren. Kein automatisches Löschen (wie PROJ-5, Entscheidung 2026-11-26) | Supabase, Vercel |
 | Mietanpassungen verwalten (PROJ-7) | je Vertrag: Gültig-ab-Datum, Freitext **Grund** (Pflicht, ≤ 200 Zeichen), neue Beträge der Mietbestandteile (auch hinzugefügte/entfallene Zuschläge und Vorauszahlungen), optional neuer Indexstand – ergibt den Mietverlauf des Mieters | Mieter des Nutzers (aktuelle, künftige, ehemalige) | Art. 6 Abs. 1 lit. b DSGVO aus Sicht des Nutzers als Vermieter (Durchführung des Mietverhältnisses, Nachweis der Mieteinnahmen); Betrieb von WohnWerk für den Nutzer: Art. 6 Abs. 1 lit. b (Nutzungsvertrag) | bis der Nutzer die Anpassung, den Vertrag oder sein Konto löscht (sofort); Bearbeiten ersetzt den alten Stand ohne Versionen. Kein automatisches Löschen (wie PROJ-5/PROJ-6) | Supabase, Vercel |
+| Darlehen verwalten (PROJ-8) | Bezeichnung, Darlehensgeber (Bank oder **Name einer Privatperson** bei Privatdarlehen), Darlehensnummer, Darlehensbetrag, Auszahlungen, Konditionen (Zins, Rate, Zinsbindung, Bereitstellungszins, Sondertilgungslimit), Sondertilgungen, Konditionsänderungen, Restschuld laut Bank zu Stichtagen, Freitext-Notiz – **keine** Namen von Darlehensnehmern, Mitschuldnern oder Bankberatern als eigene Felder | Nutzer (eigene Finanzdaten); private Darlehensgeber (nur Name) | Nutzer: Art. 6 Abs. 1 lit. b DSGVO (Nutzungsvertrag); private Darlehensgeber: Art. 6 Abs. 1 lit. f DSGVO (berechtigtes Interesse des Nutzers, seine Finanzierung zu verwalten; Name des eigenen Vertragspartners, erwartbar) | bis der Nutzer das Darlehen oder sein Konto löscht (sofort, mit Auszahlungen, Ereignissen und Stichtagen); getilgte Darlehen bleiben bis zur Löschung durch den Nutzer (eigene steuerliche Nachweispflicht). Kein automatisches Löschen | Supabase, Vercel |
 
 ### Gerätespeicher (Cookies / localStorage, § 25 TDDDG)
 
@@ -44,7 +45,7 @@ Für die Datenschutzerklärung: WohnWerk setzt **keine** Analyse-, Werbe- oder T
 
 ## Besondere Kategorien (Art. 9 DSGVO)
 
-- keine in PROJ-1, PROJ-2, PROJ-3, PROJ-5, PROJ-6 und PROJ-7 (Notizfelder sind für Wohnungs- bzw. Vertragsangaben gedacht; keine Gesundheits- o. ä. Angaben vorgesehen).
+- keine in PROJ-1, PROJ-2, PROJ-3, PROJ-5, PROJ-6, PROJ-7 und PROJ-8 (Notizfelder sind für Wohnungs- bzw. Vertragsangaben gedacht; keine Gesundheits- o. ä. Angaben vorgesehen).
 - **Risiko Mieter-Notiz (PROJ-5):** Ein Freitextfeld zu einer Person lädt zu Angaben wie „Rollstuhlfahrer“, „krank“ oder „Mietrückstand wegen Jobverlust“ ein – das wären Gesundheitsdaten (Art. 9) bzw. unnötige Angaben. Gegenmaßnahme: Hinweis direkt am Feld (PROJ-5 AC), keine Pflicht und keine Auswertung des Felds.
 - **Risiko Vertrags-Notiz und Kautionseinbehalt (PROJ-6):** gleiche Gefahr wie bei der Mieter-Notiz (z. B. Gründe für einen Einbehalt, Lebensumstände). Gegenmaßnahme: derselbe Hinweis am Notizfeld (PROJ-6 AC); der Einbehalt wird nur als Betrag erfasst, ohne Begründungsfeld.
 - **Risiko Grund einer Mietanpassung (PROJ-7):** Pflicht-Freitext je Anpassung; lädt zu Angaben wie „Erhöhung ausgesetzt wegen Krankheit“ ein. Gegenmaßnahme: Hinweis mit Beispiel „Staffelstufe 3“ direkt am Feld (PROJ-7 AC-33), Feld nur in der Registerkarte „Anpassungen“ des Vertrags, keine Auswertung.
@@ -91,6 +92,8 @@ Für die Datenschutzerklärung: WohnWerk setzt **keine** Analyse-, Werbe- oder T
 - [x] **Vercel ohne AVV und Vertragsdaten (PROJ-6):** Mit PROJ-6 laufen zusätzlich Miethöhen, Kautionsdaten und das Freitextfeld Kautionskonto (Bank, Kontonummer) durch Vercel → Ausnahme vom 2026-11-15 vom Nutzer am 2026-11-27 auch dafür bestätigt; Wechsel auf Vercel Pro weiterhin vor dem Angebot an Dritte
 - [x] **Vercel ohne AVV und Mietanpassungen (PROJ-7):** keine neue Datenkategorie – Miethöhen sind von der Bestätigung vom 2026-11-27 erfasst; der Freitext „Grund“ entspricht der Vertragsnotiz → keine erneute Entscheidung nötig (2026-11-28)
 - [ ] Export (PROJ-10) muss die Mietanpassungen enthalten (Art. 15, Art. 20) – beim Spezifizieren von PROJ-10 berücksichtigen
+- [x] **Vercel ohne AVV und Darlehensdaten (PROJ-8):** keine neue Kategorie gegenüber den Kauf- und Steuerdaten der Wohnungen (PROJ-3) – eigene Finanzdaten des Nutzers, von der Ausnahme vom 2026-11-15 erfasst; Darlehensnummer bleibt optional. Neu ist nur der Name privater Darlehensgeber – entspricht den Miteigentümer-Namen aus PROJ-3, ebenfalls von der Ausnahme erfasst (2026-11-28)
+- [ ] Export (PROJ-10) muss Darlehen mit Auszahlungen, Ereignissen und Stichtagen enthalten (Art. 15, Art. 20) – beim Spezifizieren von PROJ-10 berücksichtigen
 
 ## Für einen Anwalt / Datenschutzberater
 
