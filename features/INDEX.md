@@ -30,7 +30,7 @@
 | PROJ-3 | Wohnungen | Stammdaten je Wohnung erfassen: Objekt, WEG, Kauf, Eigentumsverhältnis, Steuerdaten und Hausgeld mit Historie. | Approved | [PROJ-3-wohnungen](PROJ-3-wohnungen/) | 2026-11-02 |
 | PROJ-4 | Abschreibungsplan | Berechnet je Wohnung den AfA-Plan (linear, degressiv, Sonder-AfA § 7b) mit Jahresbeträgen und Restwert. | Approved | [PROJ-4-abschreibungsplan](PROJ-4-abschreibungsplan/) | 2026-11-02 |
 | PROJ-5 | Mieter | Mieter mit Kontaktdaten anlegen und pflegen. | Approved | [PROJ-5-mieter](PROJ-5-mieter/) | 2026-11-02 |
-| PROJ-6 | Mietverträge | Verträge zwischen Wohnung und Mietern mit Laufzeit, Mietbestandteilen, Kaution und Staffel-/Indexmiete. | In Progress | [PROJ-6-mietvertraege](PROJ-6-mietvertraege/) | 2026-11-02 |
+| PROJ-6 | Mietverträge | Verträge zwischen Wohnung und Mietern mit Laufzeit, Mietbestandteilen, Kaution und Staffel-/Indexmiete. | In Review | [PROJ-6-mietvertraege](PROJ-6-mietvertraege/) | 2026-11-02 |
 | PROJ-7 | Mietanpassungen | Mietänderungen mit Grund und Gültig-ab-Datum dokumentieren, mit vollständiger Historie. | Planned | [PROJ-7-mietanpassungen](PROJ-7-mietanpassungen/) | 2026-11-02 |
 | PROJ-8 | Darlehen & Tilgungsplan | Darlehen mit Ereignissen und Zinsmethode erfassen, Tilgungsplan und aktuelle Restschuld berechnen, mit Ankerpunkten laut Bank. | Roadmap | — | 2026-11-02 |
 | PROJ-9 | Darlehensverteilung | Darlehen einer oder mehreren Wohnungen zuordnen und Zins, Tilgung und Restschuld nach Fläche, Kaufpreis oder festen Prozenten aufteilen. | Roadmap | — | 2026-11-02 |
