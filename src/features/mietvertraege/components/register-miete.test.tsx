@@ -3,7 +3,8 @@ import { useEffect } from 'react'
 import { FormProvider, useForm, type UseFormReturn } from 'react-hook-form'
 import { describe, expect, it } from 'vitest'
 import { MELDUNG, ZUSCHLAEGE_MAX, leeresFormular, type MietvertragFormular } from '../mietvertrag.schema'
-import { RegisterMiete } from './register-miete'
+import { bestandteilInAnpassungText } from '../mietanpassung.rules'
+import { RegisterMiete, type MietverlaufDaten } from './register-miete'
 
 // Radix switch measures itself; jsdom has no ResizeObserver.
 globalThis.ResizeObserver ??= class {
@@ -14,7 +15,7 @@ globalThis.ResizeObserver ??= class {
 
 let form: UseFormReturn<MietvertragFormular>
 
-function Formular({ start }: { start: MietvertragFormular }) {
+function Formular({ start, mietverlauf }: { start: MietvertragFormular; mietverlauf?: MietverlaufDaten }) {
   const methoden = useForm<MietvertragFormular>({ defaultValues: start })
   // The tests read and set values through the form object.
   useEffect(() => {
@@ -22,13 +23,13 @@ function Formular({ start }: { start: MietvertragFormular }) {
   }, [methoden])
   return (
     <FormProvider {...methoden}>
-      <RegisterMiete />
+      <RegisterMiete mietverlauf={mietverlauf} />
     </FormProvider>
   )
 }
 
-function aufbauen(start: Partial<MietvertragFormular> = {}) {
-  render(<Formular start={{ ...leeresFormular(), mietbeginn: '2024-01-01', ...start }} />)
+function aufbauen(start: Partial<MietvertragFormular> = {}, mietverlauf?: MietverlaufDaten) {
+  render(<Formular start={{ ...leeresFormular(), mietbeginn: '2024-01-01', ...start }} mietverlauf={mietverlauf} />)
 }
 
 const tippen = (feld: HTMLElement, wert: string) => fireEvent.change(feld, { target: { value: wert } })
@@ -180,10 +181,56 @@ describe('RegisterMiete – errors and hint', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(MELDUNG.zuschlaegeZuViele)
   })
 
-  it('points to the rent adjustments for later changes (AC-14)', () => {
+  it('shows the AC-26 message at an emptied BK amount and at the surcharge list', () => {
     aufbauen()
-    expect(
-      screen.getByText('Spätere Änderungen der Miete (Staffel, Index, Erhöhungen) erfasst du mit den Mietanpassungen.')
-    ).toBeInTheDocument()
+    act(() => {
+      form.setError('betriebskosten.betrag', { message: bestandteilInAnpassungText('2025-01-01') })
+      form.setError('zuschlaege.root' as 'zuschlaege', { message: bestandteilInAnpassungText('2026-01-01') })
+    })
+    expect(feld(/^BK-Vorauszahlung/)).toHaveAccessibleDescription(
+      'Wird in Mietanpassungen verwendet (ab 01.01.2025). Bitte diese zuerst ändern oder löschen.'
+    )
+    expect(screen.getByRole('alert')).toHaveTextContent('Wird in Mietanpassungen verwendet (ab 01.01.2026).')
+  })
+
+  it('no longer shows the old hint on rent adjustments', () => {
+    aufbauen()
+    expect(screen.queryByText(/erfasst du mit den Mietanpassungen/)).not.toBeInTheDocument()
+  })
+})
+
+describe('RegisterMiete – current and next rent (PROJ-7 AC-27)', () => {
+  const KALT = 'k'
+  const teile = [
+    { id: KALT, art: 'kaltmiete' as const, bezeichnung: null, monatCent: 65000, pauschale: false, position: 0, hinzugefuegtDurch: null },
+    { id: 'g', art: 'zuschlag' as const, bezeichnung: 'Garten', monatCent: 2000, pauschale: false, position: 1, hinzugefuegtDurch: null },
+    { id: 's', art: 'zuschlag' as const, bezeichnung: 'Stellplatz', monatCent: 5000, pauschale: false, position: 0, hinzugefuegtDurch: 'a1' },
+  ]
+  const anpassungen = [
+    { id: 'a1', gueltigAb: '2025-01-01', aenderungen: [{ bestandteilId: KALT, neuCent: 68000 }, { bestandteilId: 'g', neuCent: null }] },
+    { id: 'a2', gueltigAb: '2027-01-01', aenderungen: [{ bestandteilId: KALT, neuCent: 70000 }] },
+  ]
+
+  it('shows the rent today with all valid items and the next planned adjustment', () => {
+    aufbauen({}, { teile, anpassungen, heute: '2026-11-29' })
+    const box = screen.getByRole('group', { name: 'Aktuelle Miete (ab 01.01.2025)' })
+    expect(within(box).getByText('Kaltmiete').nextSibling).toHaveTextContent('680,00 €')
+    expect(within(box).getByText('Stellplatz')).toBeInTheDocument()
+    expect(within(box).queryByText('Garten')).not.toBeInTheDocument()
+    expect(within(box).getByText('Gesamtmiete/Monat').nextSibling).toHaveTextContent('730,00 €')
+    expect(screen.getByText('Nächste Anpassung ab 01.01.2027: Gesamtmiete 750,00 €')).toBeInTheDocument()
+    // Items an adjustment added stay out of the form.
+    expect(screen.queryByDisplayValue('Stellplatz')).not.toBeInTheDocument()
+  })
+
+  it('shows only the next adjustment while none is effective, and nothing without adjustments', () => {
+    aufbauen({}, { teile, anpassungen, heute: '2024-06-01' })
+    expect(screen.queryByText(/^Aktuelle Miete/)).not.toBeInTheDocument()
+    expect(screen.getByText('Nächste Anpassung ab 01.01.2025: Gesamtmiete 730,00 €')).toBeInTheDocument()
+  })
+
+  it('shows nothing extra without adjustments or for a new lease', () => {
+    aufbauen({}, { teile: teile.slice(0, 2), anpassungen: [], heute: '2026-11-29' })
+    expect(screen.queryByText(/^Aktuelle Miete|^Nächste Anpassung/)).not.toBeInTheDocument()
   })
 })

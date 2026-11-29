@@ -9,7 +9,16 @@ import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { BetragFeld } from '@/components/formular/betrag-feld'
 import { FeldZeile, fehlerAttribute } from '@/components/formular/feld-zeile'
-import { dezimalLesen, euroText, gueltigesDatum } from '@/lib/betrag-datum.rules'
+import { dezimalLesen, euroText, gueltigesDatum, type Datum } from '@/lib/betrag-datum.rules'
+import {
+  aktuelleMiete,
+  aktuelleMieteText,
+  naechsteAnpassung,
+  naechsteAnpassungText,
+  teilName,
+  type AnpassungKern,
+  type MietTeil,
+} from '../mietanpassung.rules'
 import { gesamtmieteCent, mieteAbText } from '../mietvertrag.rules'
 import { ZUSCHLAEGE_MAX, type MietvertragFormular } from '../mietvertrag.schema'
 
@@ -162,8 +171,40 @@ function ZuschlagZeile({ index, onEntfernen }: { index: number; onEntfernen: () 
   )
 }
 
-/** Tab "Miete" (AC-13, AC-14, EC-10): rent items from the start of the rental and the live total. */
-export function RegisterMiete() {
+/** The stored rent history of a lease (PROJ-7); absent for a new lease. */
+export type MietverlaufDaten = { teile: readonly MietTeil[]; anpassungen: readonly AnpassungKern[]; heute: Datum }
+
+/** PROJ-7 AC-27: the rent today (once an adjustment is effective) and the next planned adjustment. */
+function GeltendeMiete({ teile, anpassungen, heute }: MietverlaufDaten) {
+  const aktuell = aktuelleMiete(teile, anpassungen, heute)
+  const naechste = naechsteAnpassung(teile, anpassungen, heute)
+  if (!aktuell && !naechste) return null
+  return (
+    <>
+      {aktuell && (
+        <GroupBox title={aktuelleMieteText(aktuell.ab)}>
+          <dl className="grid gap-1 md:grid-cols-[13rem_auto] md:justify-start md:gap-x-4">
+            {aktuell.teile.map((t) => (
+              <div key={t.id} className="contents">
+                <dt>{teilName(t)}</dt>
+                <dd className="tabular-nums md:text-right">{euroText(t.monatCent)}</dd>
+              </div>
+            ))}
+            <dt className="font-bold">Gesamtmiete/Monat</dt>
+            <dd className="font-bold tabular-nums md:text-right">{euroText(aktuell.gesamtCent)}</dd>
+          </dl>
+        </GroupBox>
+      )}
+      {naechste && <p>{naechsteAnpassungText(naechste.ab, naechste.gesamtCent)}</p>}
+    </>
+  )
+}
+
+/**
+ * Tab "Miete" (AC-13, AC-14, EC-10): rent items from the start of the rental and the live total.
+ * Items an adjustment added never appear here - they belong to the adjustment (PROJ-7).
+ */
+export function RegisterMiete({ mietverlauf }: { mietverlauf?: MietverlaufDaten }) {
   const { control } = useFormContext<MietvertragFormular>()
   const zuschlaege = useFieldArray({ control, name: 'zuschlaege', keyName: 'schluessel' })
   const [mietbeginn, vermietetAb, kalt, bk, hk, zListe] = useWatch({
@@ -236,9 +277,7 @@ export function RegisterMiete() {
       <p className="font-bold">
         Gesamtmiete/Monat: <span className="tabular-nums">{euroText(gesamt)}</span>
       </p>
-      <p className="text-muted-foreground">
-        Spätere Änderungen der Miete (Staffel, Index, Erhöhungen) erfasst du mit den Mietanpassungen.
-      </p>
+      {mietverlauf && <GeltendeMiete {...mietverlauf} />}
     </div>
   )
 }
