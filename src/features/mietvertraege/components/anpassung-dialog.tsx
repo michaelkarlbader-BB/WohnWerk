@@ -275,8 +275,12 @@ export function AnpassungDialog(props: AnpassungDialogProps) {
     }
   }
 
-  // handleSubmit runs inside the submit event, never during render.
-  const senden = (ereignis: FormEvent<HTMLFormElement>) => form.handleSubmit(() => absenden())(ereignis)
+  // handleSubmit runs inside the submit event, never during render. React passes events on through
+  // the portal: without stopPropagation the surrounding lease form would be submitted, too.
+  const senden = (ereignis: FormEvent<HTMLFormElement>) => {
+    ereignis.stopPropagation()
+    return form.handleSubmit(() => absenden())(ereignis)
+  }
 
   function hinzufuegen(art: HinzuArt) {
     setHinzuFehler(null)

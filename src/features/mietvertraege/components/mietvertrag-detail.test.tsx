@@ -24,6 +24,8 @@ const h = vi.hoisted(() => ({
   refresh: vi.fn(),
   speichern: vi.fn(),
   loeschen: vi.fn(),
+  anpSpeichern: vi.fn(),
+  anpLoeschen: vi.fn(),
 }))
 
 vi.mock('next/navigation', () => ({
@@ -31,6 +33,7 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: h.push, replace: h.replace, refresh: h.refresh }),
 }))
 vi.mock('../mietvertrag.actions', () => ({ mietvertragSpeichern: h.speichern, mietvertragLoeschen: h.loeschen }))
+vi.mock('../mietanpassung.actions', () => ({ mietanpassungSpeichern: h.anpSpeichern, mietanpassungLoeschen: h.anpLoeschen }))
 
 import { MELDUNG_SPEICHERN, MELDUNG_ZUERST_ANLEGEN, MietvertragDetail } from './mietvertrag-detail'
 
@@ -123,13 +126,15 @@ beforeEach(() => {
   h.refresh.mockReset()
   h.speichern.mockReset().mockResolvedValue({ ok: true, version: 4 })
   h.loeschen.mockReset().mockResolvedValue({ ok: true })
+  h.anpSpeichern.mockReset().mockResolvedValue({ ok: true, version: 1 })
+  h.anpLoeschen.mockReset().mockResolvedValue({ ok: true })
 })
 
 describe('MietvertragDetail – stored lease', () => {
-  it('shows "<Wohnung> – <Mieter>" with the status and the tabs Allgemein · Miete · Kaution (AC-9)', () => {
+  it('shows "<Wohnung> – <Mieter>" with the status and the tabs Allgemein · Miete · Anpassungen · Kaution (AC-9, PROJ-7 AC-1)', () => {
     aufbauen()
     expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('WE 03 – Müller, Thomas; Müller, Anna(aktiv)')
-    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Allgemein', 'Miete', 'Kaution'])
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Allgemein', 'Miete', 'Anpassungen', 'Kaution'])
     expect(sonde()).toBe('gespeichert | WE 03 – Müller, Thomas; Müller, Anna')
   })
 
@@ -392,5 +397,105 @@ describe('MietvertragDetail – new lease', () => {
     }
     expect(reiter(/Allgemein/).textContent).toContain('!')
     expect(reiter(/Miete/).textContent).toContain('!')
+  })
+})
+
+describe('MietvertragDetail – rent adjustments (PROJ-7)', () => {
+  const KALT = '66666666-6666-4666-8666-666666666666'
+  const BK = '77777777-7777-4777-8777-777777777777'
+  const GARTEN = '88888888-8888-4888-8888-888888888888'
+  const A1 = '99999999-9999-4999-8999-999999999999'
+
+  function mitAnpassung(teil: Partial<Mietvertrag> = {}) {
+    return vertrag({
+      bestandteile: [
+        { id: KALT, art: 'kaltmiete', bezeichnung: null, monatCent: 65000, pauschale: false, position: 0 },
+        { id: BK, art: 'betriebskosten', bezeichnung: null, monatCent: 12000, pauschale: false, position: 1 },
+        { id: GARTEN, art: 'zuschlag', bezeichnung: 'Garten', monatCent: 2000, pauschale: false, position: 2 },
+      ],
+      hinzugefuegt: [],
+      anpassungen: [
+        { id: A1, version: 1, gueltigAb: '2025-01-01', grund: 'Staffelstufe 2', indexStandZehntel: null, aenderungen: [{ bestandteilId: KALT, neuCent: 68000 }] },
+      ],
+      ...teil,
+    })
+  }
+
+  it('greys out "Anpassungen" for a new lease and asks to save first (AC-1)', () => {
+    aufbauen(null, AUSWAHL, W)
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Allgemein', 'Miete', 'Anpassungen', 'Kaution'])
+    expect(reiter(/Anpassungen/)).toHaveClass('text-muted-foreground')
+    fireEvent.mouseDown(reiter(/Anpassungen/))
+    expect(screen.getByRole('tabpanel', { name: 'Anpassungen' })).toHaveTextContent('Bitte zuerst den Vertrag speichern.')
+    expect(screen.queryByRole('button', { name: 'Neue Anpassung…' })).toBeNull()
+  })
+
+  it('shows the history in the tab and locks it while the form is unsaved (AC-1, AC-12)', () => {
+    aufbauen(mitAnpassung())
+    expect(reiter(/Anpassungen/)).not.toHaveClass('text-muted-foreground')
+    fireEvent.mouseDown(reiter(/Anpassungen/))
+    expect(screen.getByRole('table', { name: 'Mietverlauf' })).toHaveTextContent('Staffelstufe 2')
+    expect(screen.getByRole('button', { name: 'Neue Anpassung…' })).toBeEnabled()
+    tippen('notiz', 'ungespeichert')
+    expect(screen.getByRole('button', { name: 'Neue Anpassung…' })).toBeDisabled()
+    expect(screen.getByText('Bitte zuerst den Vertrag speichern.')).toBeInTheDocument()
+  })
+
+  it('shows the current rent on the tab "Miete" (AC-27)', () => {
+    aufbauen(mitAnpassung())
+    expect(screen.getByRole('group', { name: 'Aktuelle Miete (ab 01.01.2025)', hidden: true })).toBeInTheDocument()
+  })
+
+  it('saves an adjustment without submitting the lease form', async () => {
+    h.anpSpeichern.mockResolvedValue({ ok: true, version: 1 })
+    aufbauen(mitAnpassung())
+    fireEvent.mouseDown(reiter(/Anpassungen/))
+    fireEvent.click(screen.getByRole('button', { name: 'Neue Anpassung…' }))
+    const fenster = screen.getByRole('dialog')
+    fireEvent.change(document.getElementById('anpassung-gueltigAb')!, { target: { value: '2026-06-01' } })
+    fireEvent.change(document.getElementById('anpassung-grund')!, { target: { value: 'Erhöhung' } })
+    fireEvent.change(within(fenster).getByRole('textbox', { name: 'Kaltmiete neu' }), { target: { value: '700' } })
+    await act(async () => fireEvent.click(within(fenster).getByRole('button', { name: 'OK' })))
+    expect(h.anpSpeichern).toHaveBeenCalledTimes(1)
+    expect(h.speichern).not.toHaveBeenCalled()
+    expect(status().textContent).toBe('Mietanpassung gespeichert.')
+    expect(h.refresh).toHaveBeenCalled()
+  })
+
+  it('reloads the server state after saving the lease, so the adjustments see it', async () => {
+    aufbauen(mitAnpassung())
+    tippen('notiz', 'x')
+    await speichern()
+    expect(h.refresh).toHaveBeenCalled()
+  })
+
+  it('refuses a rental period that leaves adjustments outside, inputs stay (AC-25)', async () => {
+    h.speichern.mockResolvedValue({ ok: false, code: 'anpassung_ausserhalb', gueltigAb: '2025-01-01' })
+    aufbauen(mitAnpassung())
+    fireEvent.mouseDown(reiter(/Kaution/))
+    tippen('mietende', '2024-12-31')
+    await speichern()
+    expect(within(dialog()).getByText(
+      'Es gibt Mietanpassungen außerhalb des Vermietungszeitraums (ab 01.01.2025). Bitte diese zuerst ändern oder löschen.'
+    )).toBeTruthy()
+    expect(reiter(/Allgemein/).getAttribute('aria-selected')).toBe('true')
+    expect(feld('mietende').value).toBe('2024-12-31')
+    expect(sonde()).toContain('ungespeichert')
+  })
+
+  it('puts the AC-26 message at the rent item, or at the surcharge list for a removed surcharge (AC-26)', async () => {
+    const TEXT = 'Wird in Mietanpassungen verwendet (ab 01.01.2025). Bitte diese zuerst ändern oder löschen.'
+    h.speichern.mockResolvedValueOnce({ ok: false, code: 'bestandteil_in_anpassung', bestandteilId: BK, gueltigAb: '2025-01-01' })
+    aufbauen(mitAnpassung())
+    tippen('betriebskosten-betrag', '')
+    await speichern()
+    expect(reiter(/Miete/).getAttribute('aria-selected')).toBe('true')
+    expect(feld('betriebskosten-betrag')).toHaveAccessibleDescription(TEXT)
+    expect(sonde()).toContain('ungespeichert')
+
+    h.speichern.mockResolvedValueOnce({ ok: false, code: 'bestandteil_in_anpassung', bestandteilId: GARTEN, gueltigAb: '2025-01-01' })
+    fireEvent.click(screen.getByRole('button', { name: 'Zuschlag 1 entfernen' }))
+    await speichern()
+    expect(screen.getByRole('alert')).toHaveTextContent(TEXT)
   })
 })

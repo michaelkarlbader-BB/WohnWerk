@@ -2,7 +2,8 @@
 
 // Detail of one lease; also the form for a new one (`/mietvertraege/neu`). All tabs are saved
 // together (AC-17) through one Server Action; the database decides overlap, conflicts and
-// existence of apartment and tenants (AC-24, AC-33, EC-1, EC-5).
+// existence of apartment and tenants (AC-24, AC-33, EC-1, EC-5). PROJ-7 adds the tab
+// "Anpassungen": adjustments are saved on their own, from the stored lease.
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState, useTransition, type FormEvent } from 'react'
@@ -13,8 +14,10 @@ import { RahmenLink, useRahmen, useRahmenBereich, useRahmenLaden } from '@/compo
 import { MessageBox } from '@/components/retro/window'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 import { gueltigesDatum, type Datum } from '@/lib/betrag-datum.rules'
 import { mietvertragLoeschen, mietvertragSpeichern, type SpeichernErgebnis } from '../mietvertrag.actions'
+import { ZUERST_SPEICHERN, anpassungAusserhalbText, bestandteilInAnpassungText } from '../mietanpassung.rules'
 import {
   HINWEIS_AUSSERHALB,
   MELDUNG_GELOESCHT,
@@ -23,6 +26,7 @@ import {
   ausserhalbEigentum,
   kopfzeile,
   loeschFrage,
+  mietTeile,
   ueberschneidungText,
   vertragStatus,
   type Auswahl,
@@ -32,10 +36,11 @@ import {
 } from '../mietvertrag.rules'
 import { MELDUNG, alsFormular, leeresFormular, mietvertragSchema, type MietvertragFormular } from '../mietvertrag.schema'
 import { RegisterAllgemein } from './register-allgemein'
+import { RegisterAnpassungen } from './register-anpassungen'
 import { RegisterKaution } from './register-kaution'
 import { RegisterMiete } from './register-miete'
 
-type Register = 'allgemein' | 'miete' | 'kaution'
+type Register = 'allgemein' | 'miete' | 'anpassungen' | 'kaution'
 
 /** Tabs in their order with the form fields that live there (first field with an error gets the focus). */
 const REGISTER: readonly { wert: Register; titel: string; felder: readonly string[] }[] = [
@@ -45,6 +50,8 @@ const REGISTER: readonly { wert: Register; titel: string; felder: readonly strin
     felder: ['wohnungId', 'mieterIds', 'mietbeginn', 'mietende', 'vermietetAb', 'vermietetBis', 'vertragsart', 'indexMonat', 'indexStand', 'notiz'],
   },
   { wert: 'miete', titel: 'Miete', felder: ['kaltmiete', 'betriebskosten', 'heizkosten', 'zuschlaege'] },
+  // PROJ-7 AC-1: adjustments are not part of the lease form.
+  { wert: 'anpassungen', titel: 'Anpassungen', felder: [] },
   {
     wert: 'kaution',
     titel: 'Kaution',
@@ -73,10 +80,19 @@ function ersterPfad(pfade: readonly string[]): string | null {
   return [...pfade].sort((a, b) => reihenfolge.indexOf(a.split('.')[0]) - reihenfolge.indexOf(b.split('.')[0]))[0] ?? null
 }
 
+/** PROJ-7 AC-26: the form path of a rent item from the start; a removed surcharge → its list. */
+function bestandteilPfad(werte: MietvertragFormular, bestandteilId: string | null): string {
+  if (bestandteilId === werte.kaltmiete.id) return 'kaltmiete.betrag'
+  if (bestandteilId === werte.betriebskosten.id) return 'betriebskosten.betrag'
+  if (bestandteilId === werte.heizkosten.id) return 'heizkosten.betrag'
+  const index = werte.zuschlaege.findIndex((z) => z.id === bestandteilId)
+  return index >= 0 ? `zuschlaege.${index}.betrag` : 'zuschlaege.root'
+}
+
 export const MELDUNG_SPEICHERN = 'Speichern hat nicht geklappt. Bitte versuche es erneut.'
 export const MELDUNG_ZUERST_ANLEGEN = 'Lege zuerst eine Wohnung und einen Mieter an.'
 
-type Dialog = 'loeschen' | 'konflikt' | 'ueberschneidung' | 'fehler' | 'loeschenFehler' | 'neuLaden' | null
+type Dialog = 'loeschen' | 'konflikt' | 'ueberschneidung' | 'ausserhalb' | 'fehler' | 'loeschenFehler' | 'neuLaden' | null
 
 type MietvertragDetailProps = {
   /** The stored lease; null for a new one. */
@@ -140,6 +156,7 @@ function Formular({ vertrag, auswahl, stichtag, wohnungVorbelegt }: MietvertragD
   const [register, setRegister] = useState<Register>('allgemein')
   const [dialog, setDialog] = useState<Dialog>(null)
   const [ueberschneidung, setUeberschneidung] = useState('')
+  const [ausserhalbText, setAusserhalbText] = useState('')
   const [mieterFehler, setMieterFehler] = useState<Record<string, string>>({})
   const [weg, setWeg] = useState(false)
   const [speichert, setSpeichert] = useState(false)
@@ -236,6 +253,9 @@ function Formular({ vertrag, auswahl, stichtag, wohnungVorbelegt }: MietvertragD
       if (neu) {
         setNeu(false)
         router.replace(`/mietvertraege/${id}`) // AC-7: the new lease's detail opens, no extra history entry
+      } else {
+        // PROJ-7: the adjustments compute with the stored rent items and rental period.
+        neuLaden(() => router.refresh())
       }
       return
     }
@@ -254,6 +274,21 @@ function Formular({ vertrag, auswahl, stichtag, wohnungVorbelegt }: MietvertragD
         setRegister('allgemein')
         setDialog('ueberschneidung') // AC-24
         return
+      case 'anpassung_ausserhalb':
+        // PROJ-7 AC-25: inputs and "unsaved" stay.
+        if ('gueltigAb' in ergebnis) setAusserhalbText(anpassungAusserhalbText(ergebnis.gueltigAb))
+        setRegister('allgemein')
+        setDialog('ausserhalb')
+        return
+      case 'bestandteil_in_anpassung': {
+        // PROJ-7 AC-26: the message at the rent item; a removed surcharge has no row left → the list.
+        const message = bestandteilInAnpassungText('gueltigAb' in ergebnis ? ergebnis.gueltigAb : null)
+        const pfad = bestandteilPfad(form.getValues(), 'bestandteilId' in ergebnis ? ergebnis.bestandteilId : null)
+        form.setError(pfad as FieldPath<MietvertragFormular>, { type: 'server', message })
+        setRegister('miete')
+        if (pfad !== 'zuschlaege.root') setTimeout(() => form.setFocus(pfad as FieldPath<MietvertragFormular>))
+        return
+      }
       case 'wohnung_fehlt':
         form.setError('wohnungId', { type: 'server', message: MELDUNG.wohnungWeg }) // EC-5
         zumErstenFehler(['wohnungId'])
@@ -369,7 +404,7 @@ function Formular({ vertrag, auswahl, stichtag, wohnungVorbelegt }: MietvertragD
           <div>
             <TabsList className="h-auto flex-wrap justify-start">
               {REGISTER.map((r) => (
-                <TabsTrigger key={r.wert} value={r.wert}>
+                <TabsTrigger key={r.wert} value={r.wert} className={cn(r.wert === 'anpassungen' && neu && 'text-muted-foreground')}>
                   {r.titel}
                   {(fehlerRegister.has(r.wert) || (r.wert === 'allgemein' && Object.keys(mieterFehler).length > 0)) && (
                     <>
@@ -387,7 +422,23 @@ function Formular({ vertrag, auswahl, stichtag, wohnungVorbelegt }: MietvertragD
               <RegisterAllgemein auswahl={auswahl} mieterFehler={mieterFehler} />
             </TabsContent>
             <TabsContent value="miete" forceMount className="data-[state=inactive]:hidden">
-              <RegisterMiete />
+              <RegisterMiete
+                mietverlauf={vertrag && !neu ? { teile: mietTeile(vertrag), anpassungen: vertrag.anpassungen ?? [], heute: stichtag } : undefined}
+              />
+            </TabsContent>
+            <TabsContent value="anpassungen" className="pt-3">
+              {vertrag && !neu ? (
+                <RegisterAnpassungen
+                  vertrag={vertrag}
+                  heute={stichtag}
+                  ungespeichert={isDirty}
+                  onNeuLaden={() => neuLaden(() => router.refresh())}
+                  onNichtGefunden={() => setWeg(true)}
+                  onNichtAngemeldet={zurAnmeldung}
+                />
+              ) : (
+                <p className="text-muted-foreground">{ZUERST_SPEICHERN}</p>
+              )}
             </TabsContent>
             <TabsContent value="kaution" forceMount className="data-[state=inactive]:hidden">
               <RegisterKaution />
@@ -433,8 +484,8 @@ function Formular({ vertrag, auswahl, stichtag, wohnungVorbelegt }: MietvertragD
         <p>Deine Eingaben auf dieser Seite gehen sonst verloren.</p>
       </Rueckfrage>
       <Rueckfrage
-        offen={dialog === 'ueberschneidung' || dialog === 'fehler' || dialog === 'loeschenFehler'}
-        titel={dialog === 'ueberschneidung' ? 'Zeitraum überschneidet sich' : 'Fehler'}
+        offen={dialog === 'ueberschneidung' || dialog === 'ausserhalb' || dialog === 'fehler' || dialog === 'loeschenFehler'}
+        titel={dialog === 'ueberschneidung' ? 'Zeitraum überschneidet sich' : dialog === 'ausserhalb' ? 'Mietanpassungen außerhalb' : 'Fehler'}
         bestaetigen="OK"
         abbrechen={null}
         onBestaetigen={() => setDialog(null)}
@@ -443,9 +494,11 @@ function Formular({ vertrag, auswahl, stichtag, wohnungVorbelegt }: MietvertragD
         <p>
           {dialog === 'ueberschneidung'
             ? ueberschneidung
-            : dialog === 'loeschenFehler'
-              ? 'Löschen hat nicht geklappt. Bitte versuche es erneut.'
-              : MELDUNG_SPEICHERN}
+            : dialog === 'ausserhalb'
+              ? ausserhalbText
+              : dialog === 'loeschenFehler'
+                ? 'Löschen hat nicht geklappt. Bitte versuche es erneut.'
+                : MELDUNG_SPEICHERN}
         </p>
       </Rueckfrage>
     </FormProvider>

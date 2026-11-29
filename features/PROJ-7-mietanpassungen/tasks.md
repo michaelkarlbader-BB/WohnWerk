@@ -45,7 +45,7 @@ Pfade ohne Präfix liegen unter `src/features/mietvertraege/`.
 
 ## Ebene 6 — Vertragsdetail
 
-- [ ] T12 [P]  Vertragsdetail: Registerkarten Allgemein · Miete · Anpassungen · Kaution; unter `/mietvertraege/neu` „Anpassungen“ ausgegraut mit Hinweis „Bitte zuerst den Vertrag speichern.“; gibt „ungespeichert“ an die Registerkarte weiter; `anpassung_ausserhalb` → Meldungsfenster AC-25 (Registerkarte Allgemein), `bestandteil_in_anpassung` → Feldfehler AC-26 am Bestandteil (Registerkarte Miete), Eingaben und „ungespeichert“ bleiben; Löschfrage aus den Regeln (AC-24) + Test (bestehende Detail-Tests bleiben grün)  · files: src/features/mietvertraege/components/mietvertrag-detail.tsx, src/features/mietvertraege/components/mietvertrag-detail.test.tsx  · → AC-1, AC-12, AC-24, AC-25, AC-26, AC-29
+- [x] T12 [P]  Vertragsdetail: Registerkarten Allgemein · Miete · Anpassungen · Kaution; unter `/mietvertraege/neu` „Anpassungen“ ausgegraut mit Hinweis „Bitte zuerst den Vertrag speichern.“; gibt „ungespeichert“ an die Registerkarte weiter; `anpassung_ausserhalb` → Meldungsfenster AC-25 (Registerkarte Allgemein), `bestandteil_in_anpassung` → Feldfehler AC-26 am Bestandteil (Registerkarte Miete), Eingaben und „ungespeichert“ bleiben; Löschfrage aus den Regeln (AC-24) + Test (bestehende Detail-Tests bleiben grün)  · files: src/features/mietvertraege/components/mietvertrag-detail.tsx, src/features/mietvertraege/components/mietvertrag-detail.test.tsx  · → AC-1, AC-12, AC-24, AC-25, AC-26, AC-29
 
 ## AC-Abdeckung
 
