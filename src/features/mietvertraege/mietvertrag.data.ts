@@ -16,6 +16,7 @@ import type {
   Vertragsart,
   VertragUebersicht,
 } from './mietvertrag.rules'
+import type { Mietanpassung, MietTeil } from './mietanpassung.rules'
 
 /** Thrown for any database/transport error. `cause` holds the original error - never log it whole. */
 export class DatenFehler extends Error {
@@ -31,6 +32,8 @@ export type SpeicherErgebnis =
   | { ok: true; version: number }
   | { ok: false; code: 'ueberschneidung'; mieter: string; beginn: Datum }
   | { ok: false; code: 'mieter_fehlt'; mieterIds: string[] }
+  | { ok: false; code: 'anpassung_ausserhalb'; gueltigAb: Datum }
+  | { ok: false; code: 'bestandteil_in_anpassung'; bestandteilId: string | null; gueltigAb: Datum | null }
   | { ok: false; code: SpeicherCode }
 
 const SPEICHER_CODES: readonly SpeicherCode[] = ['wohnung_fehlt', 'konflikt', 'nicht_gefunden', 'ungueltig']
@@ -56,24 +59,42 @@ export function istUuid(wert: string): boolean {
 
 /**
  * AC-39: the overview (lists and "Verträge" tabs) selects only what they show - never the deposit
- * or the note. Embedded rows follow the composite foreign keys (ID, owner).
+ * or the note. PROJ-7: all rent items and the adjustments' dates and positions for the rent on the
+ * reference date - never the reason or the index level (data minimisation). Embedded rows follow
+ * the composite foreign keys (ID, owner).
  */
 export const UEBERSICHT_SPALTEN =
   'id, start_date, end_date, let_from, let_until, ' +
   'apartment:apartments!leases_apartment_fkey(id, name), ' +
   'lease_tenants!lease_tenants_lease_fkey(position, tenant:tenants!lease_tenants_tenant_fkey(id, first_name, last_name)), ' +
-  'lease_rent_items!lease_rent_items_lease_fkey(kind, monthly_cents)'
+  'lease_rent_items!lease_rent_items_lease_fkey(id, kind, monthly_cents, position, added_by), ' +
+  'rent_adjustments!rent_adjustments_lease_fkey(id, valid_from, ' +
+  'rent_adjustment_changes!rent_adjustment_changes_adjustment_fkey(rent_item_id, new_monthly_cents))'
 
 const ALLE_SPALTEN =
   'id, version, apartment_id, start_date, end_date, let_from, let_until, ' +
   'lease_type, index_base_month, index_base_value, ' +
   'deposit_cents, deposit_type, deposit_received_on, deposit_account, deposit_returned_on, deposit_returned_cents, note, ' +
   'lease_tenants!lease_tenants_lease_fkey(tenant_id, position), ' +
-  'lease_rent_items!lease_rent_items_lease_fkey(id, kind, label, monthly_cents, flat_rate, position)'
+  'lease_rent_items!lease_rent_items_lease_fkey(id, kind, label, monthly_cents, flat_rate, position, added_by), ' +
+  'rent_adjustments!rent_adjustments_lease_fkey(id, version, valid_from, reason, index_value, ' +
+  'rent_adjustment_changes!rent_adjustment_changes_adjustment_fkey(rent_item_id, new_monthly_cents))'
 
 // ---- Rows ↔ leases -------------------------------------------------------------------------
 
 type MieterZeile = { id: string; first_name: string | null; last_name: string }
+
+type PositionZeile = { rent_item_id: string; new_monthly_cents: number | null }
+type AnpassungKurzZeile = { id: string; valid_from: string; rent_adjustment_changes: PositionZeile[] | null }
+type AnpassungZeile = AnpassungKurzZeile & { version: number; reason: string; index_value: number | null }
+
+const positionen = (z: AnpassungKurzZeile) =>
+  (z.rent_adjustment_changes ?? []).map((p) => ({
+    bestandteilId: p.rent_item_id,
+    neuCent: p.new_monthly_cents === null ? null : Number(p.new_monthly_cents),
+  }))
+const nachGueltigAb = (a: { valid_from: string }, b: { valid_from: string }) =>
+  a.valid_from < b.valid_from ? -1 : a.valid_from > b.valid_from ? 1 : 0
 
 type UebersichtZeile = {
   id: string
@@ -83,7 +104,8 @@ type UebersichtZeile = {
   let_until: string | null
   apartment: { id: string; name: string } | null
   lease_tenants: { position: number; tenant: MieterZeile | null }[] | null
-  lease_rent_items: { kind: string; monthly_cents: number }[] | null
+  lease_rent_items: { id: string; kind: string; monthly_cents: number; position: number; added_by: string | null }[] | null
+  rent_adjustments?: AnpassungKurzZeile[] | null
 }
 
 type BestandteilZeile = {
@@ -93,6 +115,7 @@ type BestandteilZeile = {
   monthly_cents: number
   flat_rate: boolean
   position: number
+  added_by?: string | null
 }
 
 type VertragZeile = {
@@ -115,6 +138,7 @@ type VertragZeile = {
   note: string | null
   lease_tenants: { tenant_id: string; position: number }[] | null
   lease_rent_items: BestandteilZeile[] | null
+  rent_adjustments?: AnpassungZeile[] | null
 }
 
 const nachPosition = <T extends { position: number }>(a: T, b: T) => a.position - b.position
@@ -130,13 +154,34 @@ export function zeileZuUebersicht(z: UebersichtZeile): VertragUebersicht {
     mieter: [...(z.lease_tenants ?? [])]
       .sort(nachPosition)
       .flatMap((p) => (p.tenant ? [{ id: p.tenant.id, vorname: p.tenant.first_name, nachname: p.tenant.last_name }] : [])),
-    bestandteile: (z.lease_rent_items ?? []).map((b) => ({ art: b.kind as Bestandteilart, monatCent: Number(b.monthly_cents) })),
+    bestandteile: (z.lease_rent_items ?? []).map((b) => ({
+      id: b.id,
+      art: b.kind as Bestandteilart,
+      monatCent: Number(b.monthly_cents),
+      position: b.position,
+      hinzugefuegtDurch: b.added_by,
+    })),
+    anpassungen: [...(z.rent_adjustments ?? [])]
+      .sort(nachGueltigAb)
+      .map((a) => ({ id: a.id, gueltigAb: a.valid_from, aenderungen: positionen(a) })),
   }
 }
 
 const zahl = (wert: number | null) => (wert === null ? null : Number(wert))
 
+function zuBestandteil(b: BestandteilZeile): Bestandteil {
+  return {
+    id: b.id,
+    art: b.kind as Bestandteilart,
+    bezeichnung: b.label,
+    monatCent: Number(b.monthly_cents),
+    pauschale: b.flat_rate,
+    position: b.position,
+  }
+}
+
 export function zeileZuVertrag(z: VertragZeile): Mietvertrag {
+  const teile = [...(z.lease_rent_items ?? [])].sort(nachPosition)
   return {
     id: z.id,
     version: z.version,
@@ -156,20 +201,26 @@ export function zeileZuVertrag(z: VertragZeile): Mietvertrag {
     kautionZurueckAm: z.deposit_returned_on,
     kautionZurueckCent: zahl(z.deposit_returned_cents),
     notiz: z.note,
-    bestandteile: [...(z.lease_rent_items ?? [])].sort(nachPosition).map(
-      (b): Bestandteil => ({
-        id: b.id,
-        art: b.kind as Bestandteilart,
-        bezeichnung: b.label,
-        monatCent: Number(b.monthly_cents),
-        pauschale: b.flat_rate,
-        position: b.position,
+    // The form holds only the items from the start; items an adjustment added stay apart (PROJ-7).
+    bestandteile: teile.filter((b) => !b.added_by).map(zuBestandteil),
+    hinzugefuegt: teile.filter((b) => b.added_by).map((b): MietTeil => ({ ...zuBestandteil(b), hinzugefuegtDurch: b.added_by! })),
+    anpassungen: [...(z.rent_adjustments ?? [])].sort(nachGueltigAb).map(
+      (a): Mietanpassung => ({
+        id: a.id,
+        version: a.version,
+        gueltigAb: a.valid_from,
+        grund: a.reason,
+        indexStandZehntel: a.index_value,
+        aenderungen: positionen(a),
       })
     ),
   }
 }
 
-/** Arguments of `save_lease`: every field always written, empty = null (AC-38). */
+/**
+ * Arguments of `save_lease`: every field always written, empty = null (AC-38). Only the items from
+ * the start of the rental - items an adjustment added are never sent (PROJ-7).
+ */
 export function speicherArgumente(neu: boolean, id: string, version: number, v: MietvertragEingabe) {
   return {
     p_neu: neu,
@@ -214,6 +265,17 @@ export function speicherAntwort(data: unknown): SpeicherErgebnis {
       code: 'ueberschneidung',
       mieter: typeof antwort.mieter === 'string' ? antwort.mieter : '',
       beginn: antwort.beginn,
+    }
+  }
+  if (antwort.ergebnis === 'anpassung_ausserhalb' && typeof antwort.gueltig_ab === 'string') {
+    return { ok: false, code: 'anpassung_ausserhalb', gueltigAb: antwort.gueltig_ab }
+  }
+  if (antwort.ergebnis === 'bestandteil_in_anpassung') {
+    return {
+      ok: false,
+      code: 'bestandteil_in_anpassung',
+      bestandteilId: typeof antwort.bestandteil === 'string' ? antwort.bestandteil : null,
+      gueltigAb: typeof antwort.gueltig_ab === 'string' ? antwort.gueltig_ab : null,
     }
   }
   if (antwort.ergebnis === 'mieter_fehlt' && Array.isArray(antwort.mieter)) {

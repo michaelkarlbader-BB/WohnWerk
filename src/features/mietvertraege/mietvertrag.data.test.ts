@@ -22,6 +22,7 @@ import {
   mietvertragSpeichern,
   vertragsUebersichtLesen,
 } from './mietvertrag.data'
+import { mietanpassungSpeichern } from './mietanpassung.data'
 
 // Next's own loader skips .env.local under NODE_ENV=test; Vite's loader reads it (values stay in memory).
 const ENV = loadEnv('development', process.cwd(), '')
@@ -162,14 +163,15 @@ describe.skipIf(!BEREIT)('leases in the Dev database', () => {
       ],
     })
     const neueId = await anlegen(e)
-    expect(await mietvertragLesen(neueId)).toEqual({ ...e, id: neueId, version: 1 })
+    expect(await mietvertragLesen(neueId)).toEqual({ ...e, id: neueId, version: 1, anpassungen: [], hinzugefuegt: [] })
   })
 
   it('lists the overview without deposit or note, and offers own apartments and tenants (AC-39, AC-11)', async () => {
-    expect(UEBERSICHT_SPALTEN).not.toMatch(/deposit|note/)
+    expect(UEBERSICHT_SPALTEN).not.toMatch(/deposit|note|reason|index_value/)
     const w = await wohnung(a, { handover_date: '2023-12-01', sale_date: null })
     const m = await mieter(a, 'Thomas')
-    const neueId = await anlegen(eingabe(w, [m], { kautionskonto: 'Geheim', notiz: 'Geheim' }))
+    const e = eingabe(w, [m], { kautionskonto: 'Geheim', notiz: 'Geheim' })
+    const neueId = await anlegen(e)
     const zeile = (await vertragsUebersichtLesen()).find((v) => v.id === neueId)
     expect(zeile).toEqual({
       id: neueId,
@@ -179,7 +181,8 @@ describe.skipIf(!BEREIT)('leases in the Dev database', () => {
       vermietetBis: null,
       wohnung: { id: w, bezeichnung: `${PRAEFIX}${w.slice(0, 8)}` },
       mieter: [{ id: m, vorname: 'Thomas', nachname: `${PRAEFIX}${m.slice(0, 8)}` }],
-      bestandteile: [{ art: 'kaltmiete', monatCent: 80000 }],
+      bestandteile: [{ id: e.bestandteile[0].id, art: 'kaltmiete', monatCent: 80000, position: 0, hinzugefuegtDurch: null }],
+      anpassungen: [],
     })
     expect(JSON.stringify(zeile)).not.toContain('Geheim')
     const auswahl = await auswahlLesen()
@@ -454,7 +457,7 @@ describe.skipIf(!BEREIT)('leases in the Dev database', () => {
     const neueId = await anlegen(voll)
     const leer = eingabe(w, [m2], { vertragsart: 'staffel', bestandteile: [kalt] })
     expect(await mietvertragSpeichern({ neu: false, id: neueId, version: 1, eingabe: leer })).toEqual({ ok: true, version: 2 })
-    expect(await mietvertragLesen(neueId)).toEqual({ ...leer, id: neueId, version: 2 })
+    expect(await mietvertragLesen(neueId)).toEqual({ ...leer, id: neueId, version: 2, anpassungen: [], hinzugefuegt: [] })
     // The rent item kept its ID (PROJ-7 will refer to it); removed tenant m1 is free again.
     const { data } = await a.from('lease_tenants').select('tenant_id').eq('lease_id', neueId)
     expect(data).toEqual([{ tenant_id: m2 }])
@@ -471,5 +474,139 @@ describe.skipIf(!BEREIT)('leases in the Dev database', () => {
     expect((await a.from('tenants').select('id').eq('id', m)).data).toHaveLength(1)
     await expect(mietvertragLoeschen(neueId)).resolves.toBeUndefined()
     await expect(mietvertragLoeschen('keine-uuid')).resolves.toBeUndefined()
+  })
+
+  describe('together with rent adjustments (PROJ-7)', () => {
+    /** Lease with base rent, BK and surcharge "Garten" plus one adjustment on 2025-01-01. */
+    async function mitAnpassung(teil: Partial<MietvertragEingabe> = {}) {
+      const w = await wohnung(a)
+      const m = await mieter(a)
+      const kalt = kaltmiete(65000)
+      const bk: Bestandteil = { id: id(), art: 'betriebskosten', bezeichnung: null, monatCent: 12000, pauschale: false, position: 1 }
+      const garten: Bestandteil = { id: id(), art: 'zuschlag', bezeichnung: 'Garten', monatCent: 2000, pauschale: false, position: 2 }
+      const e = eingabe(w, [m], { bestandteile: [kalt, bk, garten], ...teil })
+      const vertragId = await anlegen(e)
+      const anpassungId = id()
+      const garage = id()
+      const ergebnis = await mietanpassungSpeichern({
+        neu: true,
+        id: anpassungId,
+        vertragId,
+        version: 0,
+        eingabe: {
+          gueltigAb: '2025-01-01',
+          grund: 'Geheimer Grund',
+          indexStandZehntel: 1234,
+          aenderungen: [{ bestandteilId: garten.id, neuCent: 3000 }],
+          hinzu: [{ id: garage, art: 'zuschlag', bezeichnung: 'Garage', monatCent: 6000, pauschale: false, position: 0 }],
+        },
+      })
+      expect(ergebnis).toEqual({ ok: true, version: 1 })
+      return { e, vertragId, anpassungId, garage, kalt, bk, garten }
+    }
+
+    it('reads all items and adjustments in the detail, but never the reason in the overview (AC-28)', async () => {
+      const v = await mitAnpassung()
+      const gelesen = await mietvertragLesen(v.vertragId)
+      expect(gelesen?.bestandteile).toEqual(v.e.bestandteile)
+      expect(gelesen?.hinzugefuegt).toEqual([
+        { id: v.garage, art: 'zuschlag', bezeichnung: 'Garage', monatCent: 6000, pauschale: false, position: 0, hinzugefuegtDurch: v.anpassungId },
+      ])
+      expect(gelesen?.anpassungen).toEqual([
+        {
+          id: v.anpassungId,
+          version: 1,
+          gueltigAb: '2025-01-01',
+          grund: 'Geheimer Grund',
+          indexStandZehntel: 1234,
+          aenderungen: [{ bestandteilId: v.garten.id, neuCent: 3000 }],
+        },
+      ])
+      const zeile = (await vertragsUebersichtLesen()).find((x) => x.id === v.vertragId)
+      expect(zeile?.anpassungen).toEqual([{ id: v.anpassungId, gueltigAb: '2025-01-01', aenderungen: [{ bestandteilId: v.garten.id, neuCent: 3000 }] }])
+      expect(zeile?.bestandteile).toContainEqual({ id: v.garage, art: 'zuschlag', monatCent: 6000, position: 0, hinzugefuegtDurch: v.anpassungId })
+      expect(JSON.stringify(zeile)).not.toMatch(/Geheimer Grund|1234/)
+    })
+
+    it('refuses a shorter rental period that leaves an adjustment outside (AC-25, EC-3)', async () => {
+      const v = await mitAnpassung()
+      expect(await mietvertragSpeichern({ neu: false, id: v.vertragId, version: 1, eingabe: { ...v.e, mietende: '2024-12-31' } })).toEqual({
+        ok: false,
+        code: 'anpassung_ausserhalb',
+        gueltigAb: '2025-01-01',
+      })
+      expect(await mietvertragSpeichern({ neu: false, id: v.vertragId, version: 1, eingabe: { ...v.e, vermietetAb: '2025-01-01' } })).toEqual({
+        ok: false,
+        code: 'anpassung_ausserhalb',
+        gueltigAb: '2025-01-01',
+      })
+      expect((await mietvertragLesen(v.vertragId))?.version).toBe(1)
+    })
+
+    it('refuses removing an item an adjustment changes, allows removing an unused one (AC-26)', async () => {
+      const v = await mitAnpassung()
+      const ohneGarten = { ...v.e, bestandteile: [v.kalt, v.bk] }
+      expect(await mietvertragSpeichern({ neu: false, id: v.vertragId, version: 1, eingabe: ohneGarten })).toEqual({
+        ok: false,
+        code: 'bestandteil_in_anpassung',
+        bestandteilId: v.garten.id,
+        gueltigAb: '2025-01-01',
+      })
+      const ohneBk = { ...v.e, bestandteile: [v.kalt, v.garten] }
+      expect(await mietvertragSpeichern({ neu: false, id: v.vertragId, version: 1, eingabe: ohneBk })).toEqual({ ok: true, version: 2 })
+      const gelesen = await mietvertragLesen(v.vertragId)
+      expect(gelesen?.bestandteile.map((b) => b.id)).toEqual([v.kalt.id, v.garten.id])
+      // The added item and the adjustment stay untouched.
+      expect(gelesen?.hinzugefuegt?.map((b) => b.id)).toEqual([v.garage])
+      expect(gelesen?.anpassungen).toHaveLength(1)
+    })
+
+    it('changes the base rent without touching the adjustments (EC-7)', async () => {
+      const v = await mitAnpassung()
+      const neu = { ...v.e, bestandteile: [{ ...v.kalt, monatCent: 64000 }, v.bk, { ...v.garten, monatCent: 2500 }] }
+      expect(await mietvertragSpeichern({ neu: false, id: v.vertragId, version: 1, eingabe: neu })).toEqual({ ok: true, version: 2 })
+      const gelesen = await mietvertragLesen(v.vertragId)
+      expect(gelesen?.bestandteile).toEqual(neu.bestandteile)
+      expect(gelesen?.anpassungen?.[0]).toMatchObject({ version: 1, aenderungen: [{ bestandteilId: v.garten.id, neuCent: 3000 }] })
+    })
+
+    it('refuses a BK from the start when an adjustment adds BK (AC-26, rent history)', async () => {
+      const w = await wohnung(a)
+      const m = await mieter(a)
+      const kalt = kaltmiete()
+      const e = eingabe(w, [m], { bestandteile: [kalt] })
+      const vertragId = await anlegen(e)
+      expect(
+        await mietanpassungSpeichern({
+          neu: true,
+          id: id(),
+          vertragId,
+          version: 0,
+          eingabe: {
+            gueltigAb: '2025-01-01',
+            grund: 'BK neu',
+            indexStandZehntel: null,
+            aenderungen: [],
+            hinzu: [{ id: id(), art: 'betriebskosten', bezeichnung: null, monatCent: 9000, pauschale: false, position: 0 }],
+          },
+        })
+      ).toEqual({ ok: true, version: 1 })
+      const bk: Bestandteil = { id: id(), art: 'betriebskosten', bezeichnung: null, monatCent: 8000, pauschale: false, position: 1 }
+      expect(await mietvertragSpeichern({ neu: false, id: vertragId, version: 1, eingabe: { ...e, bestandteile: [kalt, bk] } })).toEqual({
+        ok: false,
+        code: 'bestandteil_in_anpassung',
+        bestandteilId: bk.id,
+        gueltigAb: '2025-01-01',
+      })
+      expect((await mietvertragLesen(vertragId))?.bestandteile).toEqual([kalt])
+    })
+
+    it('refuses to take over an item an adjustment added', async () => {
+      const v = await mitAnpassung()
+      const garage: Bestandteil = { id: v.garage, art: 'zuschlag', bezeichnung: 'Garage', monatCent: 1, pauschale: false, position: 3 }
+      expect(
+        await mietvertragSpeichern({ neu: false, id: v.vertragId, version: 1, eingabe: { ...v.e, bestandteile: [...v.e.bestandteile, garage] } })
+      ).toEqual({ ok: false, code: 'ungueltig' })
+    })
   })
 })

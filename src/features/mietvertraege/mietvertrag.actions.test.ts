@@ -114,6 +114,20 @@ describe('mietvertragSpeichern', () => {
     expect(protokoll).not.toHaveBeenCalled()
   })
 
+  it('passes the rent adjustment answers on with their details (PROJ-7 AC-25, AC-26)', async () => {
+    const K = '44444444-4444-4444-8444-444444444444'
+    for (const antwort of [
+      { ok: false, code: 'anpassung_ausserhalb', gueltigAb: '2026-01-01' },
+      { ok: false, code: 'bestandteil_in_anpassung', bestandteilId: K, gueltigAb: '2025-01-01' },
+      { ok: false, code: 'bestandteil_in_anpassung', bestandteilId: null, gueltigAb: null },
+    ]) {
+      h.speichern.mockResolvedValueOnce(antwort)
+      expect(await mietvertragSpeichern(auftrag())).toEqual(antwort)
+    }
+    expect(h.revalidatePath).not.toHaveBeenCalled()
+    expect(protokoll).not.toHaveBeenCalled()
+  })
+
   it('answers "service unavailable" on a database error and logs code, area and id only (EC-3, AC-41)', async () => {
     h.speichern.mockRejectedValue(new DatenFehler('mietvertragSpeichern failed', { code: '08006', message: 'Geheimbank 4711 Vertraulich' }))
     expect(await mietvertragSpeichern(auftrag())).toEqual({ ok: false, code: 'dienst_nicht_erreichbar' })

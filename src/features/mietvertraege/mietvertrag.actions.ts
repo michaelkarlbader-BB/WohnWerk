@@ -18,6 +18,8 @@ export type SpeichernErgebnis =
   | { ok: true; version: number }
   | { ok: false; code: 'ueberschneidung'; mieter: string; beginn: string }
   | { ok: false; code: 'mieter_fehlt'; mieterIds: string[] }
+  | { ok: false; code: 'anpassung_ausserhalb'; gueltigAb: string }
+  | { ok: false; code: 'bestandteil_in_anpassung'; bestandteilId: string | null; gueltigAb: string | null }
   | { ok: false; code: AktionsCode; feldFehler?: Record<string, string> }
 
 export type LoeschenErgebnis = { ok: true } | { ok: false; code: 'nicht_angemeldet' | 'dienst_nicht_erreichbar' }
