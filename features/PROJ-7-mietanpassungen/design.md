@@ -290,3 +290,8 @@ fremder oder nicht existierender Vertrag bzw. Anpassung.
 ## Offene Fragen
 
 - keine
+
+## Umsetzungsnotizen (`/build`)
+
+- **Abweichung Löschschutz der Änderungsposition (vom Nutzer freigegeben, 2026-11-29):** Statt „Prüfung am Ende der Anweisung“ prüft der Verweis `rent_adjustment_changes_item_fkey` **am Ende der Transaktion** (aufschiebbar). Grund: Beim Löschen eines Vertrags arbeitet PostgreSQL die Mitlösch-Regeln in der Reihenfolge ihrer Anlage ab – zuerst die Bestandteile (PROJ-6), dann die Anpassungen; der Löschschutz prüfte dazwischen und blockierte die Vertragslöschung (AC-24), gefunden im Integrationstest. Die Garantie bleibt gleich; `save_rent_adjustment` prüft seitdem selbst vorab, dass jede Position einen Bestandteil dieses Vertrags betrifft (→ `konflikt`). Migration `20261129130000_mietanpassung_loeschschutz_aufgeschoben.sql`.
+- **Probe der Kontolöschung** (zurückgerollte Transaktion im Dev-Projekt, 2026-11-29, nach beiden Migrationen): Wegwerf-Konto mit Wohnung, Mieter, Vertrag, Anpassung A (Kaltmiete geändert, „Garten“ entfällt, „Stellplatz“ hinzugefügt) und B (ändert den Stellplatz). Vorher 1 Vertrag, 3 Bestandteile, 2 Anpassungen, 3 Positionen; nach `DELETE` auf `auth.users` in `leases`, `lease_rent_items`, `lease_tenants`, `rent_adjustments`, `rent_adjustment_changes`, `apartments`, `tenants` je 0 Zeilen. In derselben Probe: A löschen → `bestandteil_spaeter_geaendert` (B's Datum), gleiches Datum → `datum_belegt`, Garten im Vertrag entfernen → `bestandteil_in_anpassung`, Zeitraum verkürzen → `anpassung_ausserhalb`.

@@ -3,6 +3,7 @@
 // money is whole cents - nothing here calculates with floating-point fractions.
 import { datumText, type Datum } from '@/lib/betrag-datum.rules'
 import { anzeigeName } from '@/features/mieter/mieter.rules'
+import { mieteAmTag, stichtagFuerListe, type AnpassungKern, type Mietanpassung, type MietTeil, type TeilKern } from './mietanpassung.rules'
 
 // ---- Domain types -----------------------------------------------------------------------
 
@@ -72,14 +73,26 @@ export type MietvertragEingabe = Laufzeit & {
   bestandteile: Bestandteil[]
 }
 
-export type Mietvertrag = MietvertragEingabe & { id: string; version: number }
+/**
+ * A stored lease. `bestandteile` are the items from the start of the rental (the form); items an
+ * adjustment added and the adjustments themselves come along when read (PROJ-7). Missing = none.
+ */
+export type Mietvertrag = MietvertragEingabe & {
+  id: string
+  version: number
+  anpassungen?: Mietanpassung[]
+  hinzugefuegt?: MietTeil[]
+}
 
 /** The fields of the overview (lists, "Verträge" tabs) - never deposit account or note (AC-39). */
 export type VertragUebersicht = Laufzeit & {
   id: string
   wohnung: { id: string; bezeichnung: string }
   mieter: VertragsMieter[]
-  bestandteile: Pick<Bestandteil, 'art' | 'monatCent'>[]
+  /** All items, also those an adjustment added (PROJ-7). */
+  bestandteile: (Pick<Bestandteil, 'art' | 'monatCent'> & TeilKern)[]
+  /** Never the reason or the index level (data minimisation). Missing = none. */
+  anpassungen?: AnpassungKern[]
 }
 
 /** What the selection lists offer (AC-11, EC-11, AC-25). */
@@ -116,6 +129,18 @@ export function ausserhalbEigentum(l: Laufzeit, w: Pick<AuswahlWohnung, 'ueberga
 }
 
 export const HINWEIS_AUSSERHALB = 'Der Vermietungszeitraum liegt teilweise außerhalb der Eigentumszeit der Wohnung.'
+
+// ---- Rent on the reference date (PROJ-7 AC-28) ----------------------------------------------
+
+/** All rent items of a stored lease for the adjustment rules (from the start and added ones). */
+export function mietTeile(v: Pick<Mietvertrag, 'bestandteile' | 'hinzugefuegt'>): MietTeil[] {
+  return [...v.bestandteile.map((b) => ({ ...b, hinzugefuegtDurch: null })), ...(v.hinzugefuegt ?? [])]
+}
+
+/** Rent items valid on the list's reference date: active → today, future → start, ended → last day. */
+export function mieteAmStichtag(v: VertragUebersicht, heute: Datum) {
+  return mieteAmTag(v.bestandteile, v.anpassungen ?? [], stichtagFuerListe(vermietungsbeginn(v), vermietungsende(v), heute))
+}
 
 // ---- Money (AC-14, AC-15, EC-10) ----------------------------------------------------------
 
@@ -162,9 +187,9 @@ export function anzahlText(anzahl: number): string {
   return anzahl === 1 ? '1 Mietvertrag' : `${anzahl} Mietverträge`
 }
 
-/** Question before deleting (AC-26), with advice to keep ended leases. */
+/** Question before deleting (AC-26, PROJ-7 AC-24), with advice to keep ended leases. */
 export function loeschFrage(kopf: string, status: Status | null): string {
-  const frage = `Mietvertrag ${kopf} endgültig löschen? Miete und Kaution werden mitgelöscht, die Mieter bleiben erhalten.`
+  const frage = `Mietvertrag ${kopf} endgültig löschen? Miete, Mietanpassungen und Kaution werden mitgelöscht, die Mieter bleiben erhalten.`
   return status === 'beendet' ? `${frage} Beendete Verträge besser behalten – sie belegen die Mieteinnahmen.` : frage
 }
 
@@ -195,6 +220,7 @@ export type Sortierspalte = 'wohnung' | 'mieter' | 'mietbeginn' | 'mietende' | '
 export type Richtung = 'auf' | 'ab'
 
 export function listenZeile(v: VertragUebersicht, stichtag: Datum): ListenZeile {
+  const miete = mieteAmStichtag(v, stichtag)
   return {
     id: v.id,
     wohnungId: v.wohnung.id,
@@ -203,8 +229,8 @@ export function listenZeile(v: VertragUebersicht, stichtag: Datum): ListenZeile 
     mietbeginn: v.mietbeginn,
     mietende: v.mietende,
     beginn: vermietungsbeginn(v),
-    kaltmieteCent: kaltmieteCent(v.bestandteile),
-    gesamtmieteCent: gesamtmieteCent(v.bestandteile),
+    kaltmieteCent: kaltmieteCent(miete),
+    gesamtmieteCent: gesamtmieteCent(miete),
     status: vertragStatus(v, stichtag),
   }
 }
@@ -276,7 +302,7 @@ export function aktiveVertraegeJeWohnung(
   const ergebnis: Record<string, { mieter: string; gesamtmieteCent: number }> = {}
   for (const v of uebersicht) {
     if (vertragStatus(v, stichtag) !== 'aktiv') continue
-    ergebnis[v.wohnung.id] = { mieter: mieterText(v.mieter), gesamtmieteCent: gesamtmieteCent(v.bestandteile) }
+    ergebnis[v.wohnung.id] = { mieter: mieterText(v.mieter), gesamtmieteCent: gesamtmieteCent(mieteAmStichtag(v, stichtag)) }
   }
   return ergebnis
 }
@@ -303,7 +329,7 @@ function vertragsZeilen(vertraege: readonly VertragUebersicht[], stichtag: Datum
       wohnung: v.wohnung.bezeichnung,
       mieter: mieterText(v.mieter),
       zeitraum: zeitraumText(v),
-      kaltmieteCent: kaltmieteCent(v.bestandteile),
+      kaltmieteCent: kaltmieteCent(mieteAmStichtag(v, stichtag)),
       status: vertragStatus(v, stichtag),
     }))
 }

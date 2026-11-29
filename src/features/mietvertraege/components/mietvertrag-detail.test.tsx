@@ -300,7 +300,7 @@ describe('MietvertragDetail – stored lease', () => {
 
 describe('MietvertragDetail – delete (AC-26)', () => {
   const FRAGE =
-    'Mietvertrag WE 03 – Müller, Thomas; Müller, Anna endgültig löschen? Miete und Kaution werden mitgelöscht, die Mieter bleiben erhalten.'
+    'Mietvertrag WE 03 – Müller, Thomas; Müller, Anna endgültig löschen? Miete, Mietanpassungen und Kaution werden mitgelöscht, die Mieter bleiben erhalten.'
 
   it('asks with the stored header, deletes and goes to the list', async () => {
     aufbauen()

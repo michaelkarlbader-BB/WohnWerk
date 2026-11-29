@@ -19,6 +19,17 @@ export type MietTeil = {
   hinzugefuegtDurch: string | null
 }
 
+/**
+ * The least the rent calculation needs of a rent item (lists carry no names). Without
+ * `hinzugefuegtDurch` an item counts as valid from the start.
+ */
+export type TeilKern = {
+  id?: string
+  monatCent: number
+  position?: number
+  hinzugefuegtDurch?: string | null
+}
+
 /** One position of an adjustment: new amount, or null = "entfällt" (AC-7). */
 export type Aenderung = { bestandteilId: string; neuCent: number | null }
 
@@ -60,25 +71,26 @@ export function stichtagFuerListe(beginn: Datum, ende: Datum | null, heute: Datu
 // ---- Rent on a day ----------------------------------------------------------------------------
 
 const nachDatum = <T extends { gueltigAb: Datum }>(a: T, b: T) => (a.gueltigAb < b.gueltigAb ? -1 : a.gueltigAb > b.gueltigAb ? 1 : 0)
-const nachPosition = (a: MietTeil, b: MietTeil) => a.position - b.position
+const nachPosition = (a: TeilKern, b: TeilKern) => (a.position ?? 0) - (b.position ?? 0)
+const abBeginn = (t: TeilKern) => !t.hinzugefuegtDurch
 
 /**
  * The rent items valid on `tag` with their amount: items from the start, then per adjustment with
  * Gültig ab ≤ tag in date order - its added items join, each position sets the amount or drops the
  * item. `ohne` leaves one adjustment out (with the items it adds) - for the dialog (AC-6).
  */
-export function mieteAmTag(
-  teile: readonly MietTeil[],
+export function mieteAmTag<T extends TeilKern>(
+  teile: readonly T[],
   anpassungen: readonly AnpassungKern[],
   tag: Datum,
   ohne: string | null = null
-): MietTeil[] {
-  let gueltig = teile.filter((t) => t.hinzugefuegtDurch === null).sort(nachPosition)
+): T[] {
+  let gueltig = teile.filter(abBeginn).sort(nachPosition)
   const relevante = anpassungen.filter((a) => a.id !== ohne && a.gueltigAb <= tag).sort(nachDatum)
   for (const a of relevante) {
     const neu = new Map(a.aenderungen.map((x) => [x.bestandteilId, x.neuCent]))
     gueltig = gueltig.flatMap((t) => {
-      if (!neu.has(t.id)) return [t]
+      if (t.id === undefined || !neu.has(t.id)) return [t]
       const cent = neu.get(t.id)!
       return cent === null ? [] : [{ ...t, monatCent: cent }]
     })
@@ -204,7 +216,7 @@ export function mietverlauf(
     zeilen,
     start: {
       datum: zeitraum.beginn,
-      gesamtCent: summeCent(teile.filter((t) => t.hinzugefuegtDurch === null)),
+      gesamtCent: summeCent(teile.filter(abBeginn)),
       hervorgehoben: heuteGilt === 'start',
     },
   }

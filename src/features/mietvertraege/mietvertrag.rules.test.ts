@@ -10,6 +10,8 @@ import {
   listeSortieren,
   listenZeile,
   loeschFrage,
+  mieteAmStichtag,
+  mietTeile,
   mieteAbText,
   mieterText,
   mieterVertragsstand,
@@ -144,7 +146,7 @@ describe('texts', () => {
   })
 
   it('asks before deleting and advises to keep ended leases (AC-26)', () => {
-    const frage = 'Mietvertrag WE 03 – Müller, Thomas endgültig löschen? Miete und Kaution werden mitgelöscht, die Mieter bleiben erhalten.'
+    const frage = 'Mietvertrag WE 03 – Müller, Thomas endgültig löschen? Miete, Mietanpassungen und Kaution werden mitgelöscht, die Mieter bleiben erhalten.'
     expect(loeschFrage('WE 03 – Müller, Thomas', 'aktiv')).toBe(frage)
     expect(loeschFrage('WE 03 – Müller, Thomas', null)).toBe(frage)
     expect(loeschFrage('WE 03 – Müller, Thomas', 'beendet')).toBe(
@@ -240,5 +242,67 @@ describe('summaries for apartments and tenants (AC-27, AC-28, AC-30, AC-31)', ()
       t2: { wohnung: 'WE 03, WE 10', ehemalig: false },
       t3: { wohnung: null, ehemalig: true },
     })
+  })
+})
+
+describe('rent on the reference date (PROJ-7 AC-28, AC-29)', () => {
+  // Base rent 800,00 € + BK 150,00 €; one effective adjustment and one planned one (HEUTE = 2026-11-27).
+  const teile = [
+    { id: 'kalt', art: 'kaltmiete' as const, monatCent: 80000, position: 0, hinzugefuegtDurch: null },
+    { id: 'bk', art: 'betriebskosten' as const, monatCent: 15000, position: 1, hinzugefuegtDurch: null },
+    { id: 'stell', art: 'zuschlag' as const, monatCent: 5000, position: 0, hinzugefuegtDurch: 'wirksam' },
+  ]
+  const anpassungen = [
+    { id: 'wirksam', gueltigAb: '2025-01-01', aenderungen: [{ bestandteilId: 'kalt', neuCent: 85000 }] },
+    { id: 'geplant', gueltigAb: '2027-01-01', aenderungen: [{ bestandteilId: 'kalt', neuCent: 90000 }] },
+  ]
+
+  it('uses today for an active lease - effective counts, planned does not', () => {
+    const v = vertrag({ id: 'a', bestandteile: teile, anpassungen })
+    expect(mieteAmStichtag(v, HEUTE).map((t) => t.id)).toEqual(['kalt', 'bk', 'stell'])
+    expect(listenZeile(v, HEUTE)).toMatchObject({ kaltmieteCent: 85000, gesamtmieteCent: 105000, status: 'aktiv' })
+    expect(aktiveVertraegeJeWohnung([v], HEUTE)).toEqual({ w1: { mieter: 'Müller, Thomas', gesamtmieteCent: 105000 } })
+    expect(vertraegeDerWohnung([v], 'w1', HEUTE)[0].kaltmieteCent).toBe(85000)
+  })
+
+  it('becomes effective by the date alone (AC-29)', () => {
+    const v = vertrag({ id: 'a', bestandteile: teile, anpassungen })
+    expect(listenZeile(v, '2027-01-01').kaltmieteCent).toBe(90000)
+  })
+
+  it('uses the start of the rental for a future lease', () => {
+    const v = vertrag({
+      id: 'k',
+      mietbeginn: '2027-01-01',
+      bestandteile: teile.slice(0, 2),
+      anpassungen: [{ id: 'g', gueltigAb: '2027-06-01', aenderungen: [{ bestandteilId: 'kalt', neuCent: 99000 }] }],
+    })
+    expect(listenZeile(v, HEUTE)).toMatchObject({ kaltmieteCent: 80000, gesamtmieteCent: 95000, status: 'kuenftig' })
+    expect(vertraegeDesMieters([v], 't1', HEUTE)[0].kaltmieteCent).toBe(80000)
+  })
+
+  it('uses the last day of the rental for an ended lease - an adjustment on that day counts', () => {
+    const v = vertrag({
+      id: 'b',
+      mietende: '2025-06-30',
+      bestandteile: teile.slice(0, 2),
+      anpassungen: [
+        { id: 'x', gueltigAb: '2025-06-30', aenderungen: [{ bestandteilId: 'bk', neuCent: null }] },
+      ],
+    })
+    expect(listenZeile(v, HEUTE)).toMatchObject({ kaltmieteCent: 80000, gesamtmieteCent: 80000, status: 'beendet' })
+    expect(vertraegeDerWohnung([v], 'w1', HEUTE)[0]).toMatchObject({ kaltmieteCent: 80000, status: 'beendet' })
+  })
+
+  it('leaves a lease without adjustments unchanged', () => {
+    const v = vertrag({ id: 'o', bestandteile: teile.slice(0, 2) })
+    expect(listenZeile(v, HEUTE)).toMatchObject({ kaltmieteCent: 80000, gesamtmieteCent: 95000 })
+  })
+
+  it('collects all rent items of a stored lease for the adjustment rules', () => {
+    const kalt = { id: 'k1', art: 'kaltmiete' as const, bezeichnung: null, monatCent: 1, pauschale: false, position: 0 }
+    const dazu = { ...kalt, id: 'z1', art: 'zuschlag' as const, bezeichnung: 'Garage', hinzugefuegtDurch: 'a1' }
+    expect(mietTeile({ bestandteile: [kalt], hinzugefuegt: [dazu] })).toEqual([{ ...kalt, hinzugefuegtDurch: null }, dazu])
+    expect(mietTeile({ bestandteile: [kalt] })).toEqual([{ ...kalt, hinzugefuegtDurch: null }])
   })
 })

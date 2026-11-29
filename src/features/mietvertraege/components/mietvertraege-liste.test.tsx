@@ -234,7 +234,7 @@ describe('MietvertraegeListe', () => {
     fireEvent.click(knopf('Löschen'))
     const dialog = screen.getByRole('alertdialog', { name: 'Mietvertrag löschen' })
     expect(dialog).toHaveTextContent(
-      'Mietvertrag WE 10 – Müller, Thomas; Müller, Anna endgültig löschen? Miete und Kaution werden mitgelöscht, die Mieter bleiben erhalten.'
+      'Mietvertrag WE 10 – Müller, Thomas; Müller, Anna endgültig löschen? Miete, Mietanpassungen und Kaution werden mitgelöscht, die Mieter bleiben erhalten.'
     )
     expect(dialog).not.toHaveTextContent('Beendete Verträge besser behalten')
     await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'Löschen' })))
@@ -249,7 +249,7 @@ describe('MietvertraegeListe', () => {
     fireEvent.click(zeilen()[2])
     fireEvent.click(knopf('Löschen'))
     expect(screen.getByRole('alertdialog')).toHaveTextContent(
-      'Mietvertrag WE 10 – Berg, Eva endgültig löschen? Miete und Kaution werden mitgelöscht, die Mieter bleiben erhalten. Beendete Verträge besser behalten – sie belegen die Mieteinnahmen.'
+      'Mietvertrag WE 10 – Berg, Eva endgültig löschen? Miete, Mietanpassungen und Kaution werden mitgelöscht, die Mieter bleiben erhalten. Beendete Verträge besser behalten – sie belegen die Mieteinnahmen.'
     )
   })
 

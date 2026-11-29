@@ -275,7 +275,7 @@ describe('Texte aus der Spec (AC-4, AC-9, AC-14, AC-15, AC-24, AC-26)', () => {
     )
   })
   it('AC-26: Löschfrage wörtlich, bei beendeten mit Zusatz', () => {
-    const frage = 'Mietvertrag WE 03 – Müller, Thomas endgültig löschen? Miete und Kaution werden mitgelöscht, die Mieter bleiben erhalten.'
+    const frage = 'Mietvertrag WE 03 – Müller, Thomas endgültig löschen? Miete, Mietanpassungen und Kaution werden mitgelöscht, die Mieter bleiben erhalten.'
     expect(loeschFrage('WE 03 – Müller, Thomas', 'aktiv')).toBe(frage)
     expect(loeschFrage('WE 03 – Müller, Thomas', 'beendet')).toBe(
       `${frage} Beendete Verträge besser behalten – sie belegen die Mieteinnahmen.`
