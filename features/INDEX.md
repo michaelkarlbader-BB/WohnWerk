@@ -27,7 +27,7 @@
 |----|---------|-------------|--------|------|---------|
 | PROJ-1 | Benutzerkonto & Login | Registrieren, Anmelden, Abmelden und Konto löschen – jeder Nutzer sieht nur seine eigenen Daten. | Approved | [PROJ-1-benutzerkonto-login](PROJ-1-benutzerkonto-login/) | 2026-11-02 |
 | PROJ-2 | App-Rahmen & Navigation | Retro-Programmfenster mit Menü-, Werkzeug- und Statusleiste, Navigation zwischen den Bereichen und Handy-Ansicht. | Approved | [PROJ-2-app-rahmen-navigation](PROJ-2-app-rahmen-navigation/) | 2026-11-02 |
-| PROJ-3 | Wohnungen | Stammdaten je Wohnung erfassen: Objekt, WEG, Kauf, Eigentumsverhältnis, Steuerdaten und Hausgeld mit Historie. | In Review | [PROJ-3-wohnungen](PROJ-3-wohnungen/) | 2026-11-02 |
+| PROJ-3 | Wohnungen | Stammdaten je Wohnung erfassen: Objekt, WEG, Kauf, Eigentumsverhältnis, Steuerdaten und Hausgeld mit Historie. | Approved | [PROJ-3-wohnungen](PROJ-3-wohnungen/) | 2026-11-02 |
 | PROJ-4 | Abschreibungsplan | Berechnet je Wohnung den AfA-Plan (linear, degressiv, Sonder-AfA § 7b) mit Jahresbeträgen und Restwert. | Approved | [PROJ-4-abschreibungsplan](PROJ-4-abschreibungsplan/) | 2026-11-02 |
 | PROJ-5 | Mieter | Mieter mit Kontaktdaten anlegen und pflegen. | Approved | [PROJ-5-mieter](PROJ-5-mieter/) | 2026-11-02 |
 | PROJ-6 | Mietverträge | Verträge zwischen Wohnung und Mietern mit Laufzeit, Mietbestandteilen, Kaution und Staffel-/Indexmiete. | Approved | [PROJ-6-mietvertraege](PROJ-6-mietvertraege/) | 2026-11-02 |
