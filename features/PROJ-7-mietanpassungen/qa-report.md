@@ -25,7 +25,7 @@
 - [x] **AC-2** — `register-anpassungen.test.tsx:89`; Leertext `register-anpassungen.tsx:128`, Startzeile `:177`, Button `:112`.
 - [x] **AC-3** — `register-anpassungen.test.tsx:97`, `mietanpassung.rules.test.ts:112,136`; Spalten `register-anpassungen.tsx:135-139`, Startzeile zuletzt `mietanpassung.rules.ts:215-221`. Reihenfolge im Änderungstext weicht vom Beispiel ab → BUG-5.
 - [x] **AC-4** (Logik) — `mietanpassung.rules.ts:60-62`, Hervorhebung `:199-212`, fett/kursiv `register-anpassungen.tsx:269-271`; Tests `register-anpassungen.test.tsx:108`, `rules.test.ts:59,145`; „heute“ je Anfrage `mietvertraege/[id]/page.tsx:46`.
-- [!] **AC-4** (Darstellung fett/kursiv) — NOT VERIFIED: kein Browser.
+- [x] **AC-4** (Darstellung fett/kursiv) — nachgetragen durch `/e2e-tests` am 2026-12-02: `tests/PROJ-7-mietanpassungen-index-geplant.spec.ts` (Chromium, Desktop).
 - [x] **AC-5** (Komponente) — `register-anpassungen.test.tsx:116`, Kartenliste `register-anpassungen.tsx:191-215`. UX-Befund zur Markierung → BUG-6.
 - [!] **AC-5** (Umschalten unter `md`) — NOT VERIFIED: kein Viewport.
 
@@ -131,12 +131,19 @@ Angewandte Kontrollen aus `docs/kit/guides/security.md`: SEC-01, SEC-02, SEC-03,
 
 ## E2E-Tests
 
-- Status: **nicht für PROJ-7 geschrieben** (`/e2e-tests` für kritische Abläufe). Als Regression liefen drei vorhandene Einzeldateien (siehe oben).
+_Geschrieben von `/e2e-tests` am 2026-12-02, Chromium, gegen den Dev-Server mit dem QA-Konto; jeder Test legt eigene Wohnung, eigenen Mieter und eigenen Vertrag (`E2E-P7-…`) an und löscht sie wieder. Gemeinsame Schritte: `tests/mietanpassungen.hilfen.ts`._
+
+- [x] **Mieterhöhung erfassen, bearbeiten, löschen** (AC-2, AC-3, AC-6, AC-9, AC-10, AC-11, AC-23, AC-27, AC-28) — `tests/PROJ-7-mietanpassungen-erfassen.spec.ts` — grün. Leerer Mietverlauf mit Startzeile → Dialog mit bisherigen Beträgen, Kaltmiete erhöht, Garten entfällt, Stellplatz neu, laufende Gesamtmiete → Mietverlauf, „Aktuelle Miete“ auf „Miete“, neue Miete in der Vertragsliste → Doppelklick bearbeiten → Rückfrage, Abbrechen, Löschen → alte Miete wieder in der Liste.
+- [x] **Indexmiete und geplante Stufe** (AC-4, AC-14, AC-15, AC-17, AC-27, AC-28) — `tests/PROJ-7-mietanpassungen-index-geplant.spec.ts` — grün. Vorschlag „650,00 € × 123,4 ÷ 117,6 = 682,06 €“; zweite Stufe rechnet mit dem Indexstand der ersten als Basis (718,54 €) und wird überschrieben; geplante Zeile „geplant“ und kursiv, heutige fett, neueste zuerst; „Nächste Anpassung ab …“; die Liste zählt die geplante Stufe noch nicht.
+- [x] **Schutz vor Datenverlust** (AC-19, AC-20, AC-25, AC-26) — `tests/PROJ-7-mietanpassungen-schutz.spec.ts` — grün. Gültig ab am Vermietungsbeginn abgelehnt (Meldung am Feld), zweites gleiches Datum abgelehnt, Mietende vor der Anpassung und Entfernen des verwendeten Zuschlags verweigern das Speichern des Vertrags; nach dem Neuladen ist nichts verändert.
+- [x] Rot-Nachweis je Ablauf: in Kopien je eine Erwartung verfälscht (Kaltmiete 681,00 statt 680,00; Rechnung 682,07 statt 682,06; Mietende 2025-02-28 statt 2026-12-31) → jeder Test scheitert genau an diesem Schritt mit erwartetem und erhaltenem Wert (`ROT-1/2/3.spec.ts`, danach gelöscht).
+- [x] Gesamtsuite `npm run test:e2e -- --workers=3`: **118/118 grün** (7,3 min, alle Browserprojekte). Mit den Standard-Workern (7) waren 4 Läufe je 2–8 Tests rot – jedes Mal andere, auch PROJ-3/4/5, durch Überlast des Dev-Servers (`ERR_ABORTED`, Neuladen > 10 s) → TD-3 in `docs/tech-debt.md`, keine Regression.
+- Durch diese Abläufe jetzt auch im Browser belegt: die Darstellung fett/kursiv aus AC-4 (Chromium, Desktop). Handy-Ansicht (AC-5) und Firefox/Safari bleiben ungeprüft.
 
 ## Nicht in diesem Lauf geprüft
 
 - [!] Cross-Browser (Chrome / Firefox / Safari) — `/qa` läuft ohne Browser; nur `/e2e-tests`.
-- [!] Responsive Darstellung 375 / 768 / 1440 px, Kartenliste unter `md` (AC-5), fett/kursiv (AC-4), Vollbild-Dialog — kein Viewport.
+- [!] Responsive Darstellung 375 / 768 / 1440 px, Kartenliste unter `md` (AC-5), Vollbild-Dialog — kein Viewport (fett/kursiv aus AC-4 inzwischen per E2E in Chromium belegt).
 - [!] Browser-Konsole / Netzwerk — kein DevTools.
 - [!] AC-28 beendeter Vertrag und Registerkarten „Verträge“ über HTTP — clientseitig gerendert.
 - [!] AC-31 Meldungstext im HTML — clientseitig nachgerendert.
